@@ -1,0 +1,29 @@
+kienzle-gdt-dicom-gdt (1.1.2-1) unstable; urgency=medium
+
+  * Include the study start in each immediate image and loop title.
+  * Retain existing text frequency, transfer mode and numbering per study.
+
+ -- kienzle-gdt-dicom-gdt Projekt <tk@mampf.net>  Wed, 30 Dec 2026 16:25:00 +0000
+
+kienzle-gdt-dicom-gdt (1.1.1-1) unstable; urgency=medium
+
+  * Number immediate attachments per study and emit a single result header.
+  * Render the worklist start in practice time, preserving DICOM timestamps.
+  * Keep the original result layout selectable in TOML.
+
+ -- kienzle-gdt-dicom-gdt Projekt <tk@mampf.net>  Wed, 30 Dec 2026 16:00:00 +0000
+
+kienzle-gdt-dicom-gdt (1.1-1) unstable; urgency=medium
+
+  * Support DICOM ultrasound multi-frame negotiation and MP4 cine loops.
+  * Retain existing conffiles, worklist and pending GDT packets on upgrade.
+  * Include an opt-in Samba provisioning command.
+
+ -- kienzle-gdt-dicom-gdt Projekt <tk@mampf.net>  Wed, 30 Dec 2026 14:30:00 +0000
+
+kienzle-gdt-dicom-gdt (1.0-1) unstable; urgency=medium
+
+  * Initial local version with GDT input, DICOM worklist and storage,
+    PNG attachments and systemd service.
+
+ -- kienzle-gdt-dicom-gdt Projekt <tk@mampf.net>  Tue, 29 Dec 2026 18:00:00 +0000

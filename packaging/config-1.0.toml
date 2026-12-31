@@ -1,0 +1,51 @@
+# kienzle-gdt-dicom-gdt 1.0 – Änderungen werden beim Dienstneustart geladen.
+# Linux-Pfade auf einem bereits eingerichteten SMB-Mount, aus Sicht des Dienstes.
+[gdt]
+mountpoint = "/mnt/gdt"             # "" ausschließlich für lokale Verzeichnisse
+input_directory = "/mnt/gdt/export" # T2med schreibt hier
+output_directory = "/mnt/gdt/import" # T2med holt hier ab
+input_filename = "sonoexpo.gdt"
+output_filename = "sonoimpo.gdt"
+
+# GDT-Feld 8000 (Satzart der EINGEHENDEN Datei). Genau eine Zahl ohne Anführungszeichen.
+# 6302 = neue Untersuchung anfordern (Standard für den Neuaufruf)
+# 6311 = gespeicherte Untersuchung wieder aufrufen. In diesem Modus dient
+#        der Wiederaufruf bewusst als Auslöser für einen neuen Worklist-Eintrag.
+#        Es wird kein Viewer geöffnet und kein alter Befund geändert.
+# Andere Satzarten, auch 6301 (reine Stammdaten), ändern die Worklist nicht.
+# Die AUSGABE ist immer 6310 (Untersuchungsergebnis mit PNG-Anlagen).
+satzart = 6302
+device_id = "DS_ID"                 # GDT-Gerätekennung
+practice_id = "T2MED_PX"            # GDT-Kennung der Praxissoftware
+procedure = "SONO00"                # Feld 8402
+poll_interval = 1                   # Sekunden, Datei muss bei zwei Prüfungen stabil sein
+
+[dicom]
+# Sicherer Start auf Loopback. Für das M10 die lokale Server-IP und die
+# Geräte-IP oder das zugelassene Teilnetz eintragen, z. B. "192.168.50.0/24".
+bind_ip = "127.0.0.1"
+allowed_network = "127.0.0.1/32"
+device_ae = ""                      # leer = aufrufender AE-Titel aus dem erlaubten Netz
+max_file_mib = 32                   # pro Einzelbild, Prüfung nach Netzwerkempfang
+
+[worklist]
+ae_title = "KIENZLE_WL"
+port = 11112
+
+[storage]
+ae_title = "KIENZLE_STORE"
+port = 11113
+# end_exam sammelt Bilder bis zum Abschluss. immediate liefert je Bild eine GDT.
+transfer_mode = "end_exam"
+# Alle Zeiten in Sekunden. Nur ein neues, zugeordnetes Bild erneuert die Frist.
+end_exam_timeout = 120
+immediate_timeout = 900
+pending_timeout = 1800              # ohne Bild, ab Auftragsannahme
+
+[archive]
+enabled = false                     # dauerhaftes zusätzliches DICOM-Archiv
+directory = "/var/lib/kienzle-gdt-dicom-gdt/archive"
+
+[service]
+state_directory = "/var/lib/kienzle-gdt-dicom-gdt" # immer lokal, kein SMB
+log_level = "INFO"                  # INFO, WARNING oder ERROR

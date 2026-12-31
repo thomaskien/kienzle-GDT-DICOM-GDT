@@ -1,0 +1,46 @@
+.TH KIENZLE-GDT-DICOM-GDT 1 "2026-12-30" "1.1.2" "User Commands"
+.SH NAME
+kienzle\-gdt\-dicom\-gdt \- exchange GDT orders and DICOM ultrasound images
+.SH SYNOPSIS
+.B kienzle\-gdt\-dicom\-gdt
+.RB [ \-\-config
+.IR file ]
+.RI [ option ]
+.SH DESCRIPTION
+Run a single-entry DICOM worklist and an ultrasound storage service.
+Read GDT orders from a local or mounted directory and return GDT 6310 files with PNG and MP4 attachments.
+Without options the process stays in the foreground until SIGINT or SIGTERM.
+.SH OPTIONS
+.TP
+.B \-\-version
+Print the application version.
+.TP
+.BI "\-\-config " file
+Use an alternate TOML file.
+.TP
+.B \-\-check\-config
+Validate configuration without starting the services.
+.TP
+.B \-\-check
+Also check H.264 codec availability, mount and permissions of exchange directories.
+.TP
+.B \-\-status
+Report counts and outstanding packet identifiers without patient names.
+.TP
+.BI "\-\-resolve " "id retry|collected"
+While stopped, resolve an interrupted publication after checking the receiving system.
+Use retry only after confirming that the packet was never received.
+The collected option discards the buffered copies of the images.
+.TP
+.BI "\-\-bmp\-to\-png " "input.bmp output.png"
+Convert one bitmap without overwriting an existing file.
+.SH FILES
+.I /etc/kienzle\-gdt\-dicom\-gdt/config.toml
+.br
+.I /var/lib/kienzle\-gdt\-dicom\-gdt/
+.br
+.I /usr/share/doc/kienzle\-gdt\-dicom\-gdt/README.md.gz
+.SH SEE ALSO
+.BR kienzle\-dicom\-samba (8),
+.BR systemctl (1),
+.BR journalctl (1)

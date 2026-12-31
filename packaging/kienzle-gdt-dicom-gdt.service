@@ -1,0 +1,33 @@
+[Unit]
+Description=kienzle-gdt-dicom-gdt – GDT und DICOM für Sonographie
+After=network-online.target remote-fs.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kienzle-gdt-dicom-gdt
+Group=kienzle-gdt-dicom-gdt
+StateDirectory=kienzle-gdt-dicom-gdt
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/kienzle-gdt-dicom-gdt
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=90
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=full
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK
+CapabilityBoundingSet=
+LimitCORE=0
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

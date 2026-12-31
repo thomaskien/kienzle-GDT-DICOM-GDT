@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+/work/
+/vendor/
+/release/
+/config.toml
+*.gdt
+*.GDT
+*.dcm
+*.png
+*.mp4
+*.bmp
+*.sqlite*
+*.log
+.env
+.ruff_cache/

@@ -1,0 +1,16 @@
+.TH KIENZLE-DICOM-SAMBA 8 "2026-12-30" "1.1.2" "System Administration"
+.SH NAME
+kienzle\-dicom\-samba \- set up the optional kienzleDICOM guest share
+.SH SYNOPSIS
+.B kienzle\-dicom\-samba
+.RB [ \-\-help ]
+.SH DESCRIPTION
+Run explicitly as root on a standalone Debian or Ubuntu system.
+Installs missing Samba packages using APT, checks existing configuration,
+backs up modified settings and sets local GDT paths.
+Do not run for a routine package upgrade.
+.SH SECURITY
+All reachable guests can read, change and delete exchange files.
+Use only in isolated networks. No firewall rules are changed.
+.SH FILES
+.I /usr/share/doc/kienzle\-gdt\-dicom\-gdt/docs/samba.md.gz

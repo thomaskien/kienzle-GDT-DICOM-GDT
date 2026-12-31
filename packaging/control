@@ -1,0 +1,13 @@
+Package: kienzle-gdt-dicom-gdt
+Version: 1.1.2-1
+Architecture: all
+Section: science
+Priority: optional
+Maintainer: Dr. Thomas Kienzle <tk@mampf.net>
+Depends: python3 (>= 3.10), python3 (>= 3.11) | python3-tomli, python3-pil, python3-numpy, python3-av (>= 9), tzdata, systemd, init-system-helpers (>= 1.54~)
+Suggests: cifs-utils, samba, samba-common-bin, smbclient
+Description: GDT 2.1 to DICOM worklist and storage bridge for ultrasound
+ Reads GDT requests from a local or mounted directory and provides
+ a single-entry modality worklist. Returns PNG stills and MP4 cine
+ loops via GDT.
+ Includes pydicom, pynetdicom and a separate Samba setup command.

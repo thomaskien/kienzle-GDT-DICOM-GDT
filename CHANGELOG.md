@@ -1,0 +1,29 @@
+# Änderungen
+
+## 1.1.2
+
+- Beim Sofortversand mit `first` oder `each` steht in Feld `6304` der vollständige Anhangstitel, z. B. `Sonografie 30.12.2026 17:04 Uhr Bild 1` oder `Sonografie 30.12.2026 17:04 Uhr Loop 2`.
+- Die Einstellung `immediate_text` steuert weiterhin die Häufigkeit des Befundtextes. Zeitquelle, Zuordnung, Versand und Dateinamen bleiben unverändert.
+
+## 1.1.1
+
+- `immediate` sendet den Text „Sonografie 30.12.2026 17:04 Uhr automatischer Bildimport“ einmal mit der ersten Aufnahme. Das Beispiel zeigt den Zeitpunkt der Auftragsannahme in der Praxiszeitzone.
+- Die Anhangstitel zählen je Untersuchung durch, etwa `Bild 01`, `Bild 02` und `Loop 03`. Der leere Messwertblock entfällt.
+- `immediate_text` erlaubt die Rückkehr zur vorherigen Darstellung. Der Modus `end_exam`, die Zuordnung, die Dateinamen und die bestehenden Rückgaben bleiben unverändert.
+
+## 1.1
+
+- Debian-Paket `1.1-1` für das direkte Update von 1.0. Eigene TOML-Werte, Aufträge und wartende Rückgaben bleiben erhalten. Nur ein laufender Dienst wird neu gestartet.
+- Gemeinsame Aushandlung der vier am Zimmer M10 beobachteten DICOM-Dienste einschließlich Ultrasound Multi-frame am Storage-Port.
+- PNG für Einzelbilder und MP4 mit H.264 für Cine-Loops. Die GDT 6310 kann beide Formate gemeinsam enthalten. Doppelte Übertragungen werden weiterhin erkannt.
+- Optionale Einstellungen `max_cine_mib` und `cine_fps` im Abschnitt `[dicom]`. APT installiert `python3-av` für die Videokonvertierung.
+- Samba-Einrichtung einschließlich Paketinstallation als `sudo kienzle-dicom-samba` integriert. Die Freigabe wird nur durch ausdrücklichen Aufruf eingerichtet.
+
+## 1.0
+
+- Neuer Linux-Dienst mit Debian-/Ubuntu-Paket und systemd-Unit.
+- Konfigurierbare numerische GDT-Satzart 6302 oder 6311 und Ergebnis 6310 mit PNG-Anlagen.
+- Eine DICOM-Worklist-Position und zwei Versandmodi mit getrennten Zeitwerten.
+- Persistente Übergabewarteschlange, Schutz vor Überschreiben und Zuordnung verspäteter Bilder.
+- Optionale DICOM-Ablage, separate Prüffälle und lokale BMP-Konvertierung.
+- Dokumentation für Zimmer M10 und T2med. Keine grafische Oberfläche oder interaktive Installation.
