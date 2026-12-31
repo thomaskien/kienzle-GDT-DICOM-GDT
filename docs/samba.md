@@ -1,21 +1,21 @@
-# Eine Samba-Freigabe für T2med und kienzle-gdt-dicom-gdt 1.1.2
+# Eine Samba-Freigabe für T2med und kienzle-gdt-dicom-gdt 1.1.3
 
 Der Linux-Rechner stellt die Freigabe `kienzleDICOM` bereit. T2med greift über SMB darauf zu. Der GDT-Dienst verwendet die beiden Ordner direkt auf der lokalen Festplatte. Ein CIFS-Mount entfällt.
 
 **Gäste aus allen Netzen, die den SMB-Server erreichen, können die GDT-Dateien, Bilder und Videos ohne Passwort lesen, verändern und löschen.** Auch falsche Aufträge und manipulierte Rückgaben sind möglich. Nur in einem isolierten, vertrauenswürdigen Netz einsetzen. Für den Betrieb mit echten Patientendaten sind persönliche oder dedizierte Konten und eng begrenzte Rechte zu empfehlen. Die Einrichtung zunächst mit erfundenen Testdaten prüfen.
 
-## Update von 1.0, 1.1 oder 1.1.1
+## Update
 
-Eine vorhandene Freigabe und ihre Berechtigungen bleiben beim [Paketupdate](../README.md#update-von-10-11-oder-111) erhalten. Die folgenden Schritte sind nur für eine neue oder bewusst umzustellende Gastfreigabe vorgesehen.
+Eine vorhandene Freigabe und ihre Berechtigungen bleiben beim [Paketupdate](../README.md#update) erhalten. Die folgenden Schritte sind nur für eine neue oder bewusst umzustellende Gastfreigabe vorgesehen.
 
 ## Installation
 
 Auf dem Debian- oder Ubuntu-Server mit systemd ausführen, auf dem der GDT-Dienst laufen soll. Vorausgesetzt werden ein eigenständiger Samba-Server oder eine Neuinstallation, Python ab 3.10 über die Paketquellen und bei fehlenden Paketen Zugang zu den APT-Quellen. Vor dem Wechsel alle laufenden Übergaben abschließen, den bisherigen Export von T2med pausieren und prüfen, dass in den alten Ordnern keine Aufträge oder Ergebnisse mehr warten. Alte Dateien werden weder verschoben noch gelöscht.
 
-Die Samba-Einrichtung ist ab 1.1 als `/usr/sbin/kienzle-dicom-samba` im Debian-Paket enthalten. Für die Erstinstallation im Verzeichnis der `.deb`-Datei ausführen. Ist 1.1 bereits installiert, genügt die zweite Zeile.
+Die Samba-Einrichtung ist ab 1.1 als `/usr/sbin/kienzle-dicom-samba` im Debian-Paket enthalten. Für die Erstinstallation im Verzeichnis der `.deb`-Datei ausführen. Ist Version 1.1 oder neuer bereits installiert, genügt für die erstmalige Samba-Einrichtung die zweite Zeile.
 
 ```bash
-sudo apt install ./kienzle-gdt-dicom-gdt_1.1.2-1_all.deb
+sudo apt install ./kienzle-gdt-dicom-gdt_1.1.3-1_all.deb
 sudo kienzle-dicom-samba
 ```
 

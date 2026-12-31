@@ -8,6 +8,7 @@ __pycache__/
 *.GDT
 *.dcm
 *.png
+!/docs/screenshots/t2med/sofortversand.png
 *.mp4
 *.bmp
 *.sqlite*

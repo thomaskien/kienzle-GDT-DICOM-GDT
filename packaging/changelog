@@ -1,3 +1,11 @@
+kienzle-gdt-dicom-gdt (1.1.3-1) unstable; urgency=medium
+
+  * Select H.264 Baseline through the PyAV codec context when supported.
+  * Retain the libx264 profile option on older PyAV versions.
+  * Include the MIT license and a T2med example from a test record.
+
+ -- Dr. Thomas Kienzle <tk@mampf.net>  Thu, 31 Dec 2026 16:15:00 +0000
+
 kienzle-gdt-dicom-gdt (1.1.2-1) unstable; urgency=medium
 
   * Include the study start in each immediate image and loop title.

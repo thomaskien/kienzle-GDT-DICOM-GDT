@@ -97,12 +97,14 @@ def cine_mp4(ds, syntax, fallback_fps):
         stream.time_base = TIME_BASE
         stream.codec_context.time_base = TIME_BASE
         stream.codec_context.thread_count = 2
-        stream.options = {
-            "profile": "baseline",
-            "preset": "veryfast",
-            "crf": "16",
-            "tune": "zerolatency",
-        }
+        options = {"preset": "veryfast", "crf": "16", "tune": "zerolatency"}
+        # Some FFmpeg builds parse the generic "profile" option as an integer.
+        # Use PyAV's named profile when available, otherwise libx264's option.
+        if "Baseline" in getattr(stream.codec_context, "profiles", ()):
+            stream.codec_context.profile = "Baseline"
+        else:
+            options["profile"] = "baseline"
+        stream.options = options
         source = frames(ds, syntax, count, w, h, channels)
         for pixels, stamp in zip(source, points, strict=True):
             expected = (h, w) if channels == 1 else (h, w, 3)

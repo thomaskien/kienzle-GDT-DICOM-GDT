@@ -1,9 +1,9 @@
 # kienzle-gdt-dicom-gdt
 
 **GDT 2.1 ↔ DICOM für die Sonografie unter Debian und Ubuntu**  
-[Version 1.1.2 herunterladen](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.1.2) · [Änderungen](CHANGELOG.md) · [Geräteprofil](GDTGeraet_Sono_Konfiguration.json) · [Windows-Platzhalter](dummy.bat)
+Version 1.1.3 · [Änderungen](CHANGELOG.md) · [Geräteprofil](GDTGeraet_Sono_Konfiguration.json) · [Windows-Platzhalter](dummy.bat)
 
-[Praxisbeispiel](#praxisbeispiel-für-t2med) · [Installation](#installation) · [Konfiguration](#konfiguration) · [Fehlersuche](#fehlersuche) · [Update](#update-von-10-11-oder-111) · [Paket bauen](#aus-dem-quellcode-bauen)
+[Downloads](#downloads) · [Praxisbeispiel](#praxisbeispiel-für-t2med) · [Installation](#installation) · [Konfiguration](#konfiguration) · [Fehlersuche](#fehlersuche) · [Update](#update) · [Paket bauen](#aus-dem-quellcode-bauen)
 
 Der Linux-Dienst verbindet die GDT-Schnittstelle von T2med mit einem DICOM-fähigen Ultraschallgerät. Er liest den Untersuchungsauftrag aus einer GDT-Datei und stellt ihn in der DICOM Modality Worklist (MWL) bereit. Das Gerät sendet Einzelbilder und Cine-Loops zurück. T2med erhält eine Ergebnisdatei mit PNG- und MP4-Anlagen.
 
@@ -16,13 +16,22 @@ Der Dienst läuft unter systemd. Er benötigt weder einen FHIR-Zugang noch eine 
 | 3. Aufnahmen senden | Ultraschallgerät → Bildempfang | DICOM C-STORE an `KIENZLE_STORE`, TCP `11113` |
 | 4. Ergebnis abholen | Dienst → T2med | `import/sonoimpo.gdt`, Satzart `6310`, mit Anlagen im selben Ordner |
 
+## Downloads
+
+| Version | Einsatz | Debian und Ubuntu | Windows |
+| --- | --- | --- | --- |
+| [1.1.2](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.1.2) | Am Zimmer M10 erprobte Version | [Originalpaket](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.1.2/kienzle-gdt-dicom-gdt_1.1.2-1_all.deb) | [T2med-Profil und Platzhalter](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.1.2/T2med-Sono-Windows.zip) |
+| [1.1.3](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.1.3) | Vorabversion mit verbessertem MP4-Export, Praxistest am M10 steht aus | [Testpaket](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.1.3/kienzle-gdt-dicom-gdt_1.1.3-1_all.deb) | [T2med-Profil und Platzhalter](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.1.3/T2med-Sono-Windows.zip) |
+
+Die Installationsbefehle auf dieser Seite verwenden die Vorabversion 1.1.3. Für das bewährte Paket gilt die [Anleitung zu 1.1.2](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/blob/v1.1.2/README.md). Die Windows-Dateien sind in beiden Versionen identisch.
+
 ## Kompatible Ultraschallgeräte
 
 | Hersteller | Modell | Worklist | Einzelbilder | Cine-Loops |
 | --- | --- | --- | --- | --- |
 | Zimmer MedizinSysteme | [M10 (SonoSys Pro)](docs/zimmer-m10.md) | C-FIND | DICOM → PNG | Ultrasound Multi-frame → MP4 |
 
-Das Zimmer M10 ist das Referenzgerät. Die Worklist, der Empfang von Einzelbildern und Loops sowie die GDT-Rückgabe wurden mit dem M10 erprobt. Am jeweiligen Arbeitsplatz sind die Zuordnung in T2med und die vollständige Videowiedergabe zu prüfen. Hinweise zu weiteren Geräten sind [willkommen](#rückmeldungen).
+Das Zimmer M10 ist das Referenzgerät. Mit Version 1.1.2 wurden am M10 die Worklist, der Empfang von Einzelbildern und Loops sowie die GDT-Rückgabe erprobt. Am jeweiligen Arbeitsplatz sind die Zuordnung in T2med und die vollständige Videowiedergabe zu prüfen. Hinweise zu weiteren Geräten sind [willkommen](#rückmeldungen).
 
 ## Praxisbeispiel für T2med
 
@@ -49,26 +58,28 @@ Bei diesem Profil liefert jede Aufnahme eine eigene GDT. Für die zweite Aufnahm
 
 Ein anschließender Clip heißt `Sonografie 14.05.2026 09:15 Uhr Loop 3`. Die Nummer folgt der Empfangsreihenfolge. Sie bleibt über einen Neustart erhalten und beginnt bei einem neuen Auftrag wieder bei 1. Ein Duplikat verbraucht keine Nummer.
 
+Der [Screenshot aus einer T2med-Testakte](docs/t2med.md#beispiel-aus-einer-t2med-testakte) zeigt, wie die fortlaufenden Bildtitel und der wiederholte Befundtext in der Karteikarte erscheinen.
+
 **Datum und Uhrzeit im Text** stammen vom Eingang des Auftrags in die Worklist, umgerechnet in die Praxiszeitzone. Die GDT-Felder `6200` und `6201` übernehmen `StudyDate` und `StudyTime` aus DICOM. Fehlen verwertbare Angaben, verwendet der Dienst die Empfangszeit des Servers. Bei abweichenden Zeiten die Uhr und Zeitzone des Ultraschallgeräts prüfen.
 
 Die Paketvorgaben sind `transfer_mode = "end_exam"` und `immediate_text = "first"`. [Alle Versand- und Textoptionen](#versand-und-befundtext) sind weiter unten erklärt.
 
 ## Installation
 
-Benötigt werden Linux mit systemd, Python ab 3.10, lokaler Speicher für die Datenbank und gemeinsam zugängliche Austauschordner. Die automatisierten Tests liefen unter Ubuntu 24.04 und in einer Debian-12-Laufzeit. Das Paket ist architekturunabhängig. APT installiert die benötigten Systempakete einschließlich `python3-av` und `tzdata`.
+Benötigt werden Linux mit systemd, Python ab 3.10, lokaler Speicher für die Datenbank und gemeinsam zugängliche Austauschordner. Das Paket ist architekturunabhängig. APT installiert die benötigten Systempakete einschließlich `python3-av` und `tzdata`.
 
 ### 1. Debian-Paket installieren
 
 Im Ordner mit der Paketdatei ausführen. Liegt die zugehörige `SHA256SUMS` vor, lässt sich die Datei vorher mit `sha256sum --ignore-missing -c SHA256SUMS` prüfen.
 
 ```sh
-sudo apt install ./kienzle-gdt-dicom-gdt_1.1.2-1_all.deb
+sudo apt install ./kienzle-gdt-dicom-gdt_1.1.3-1_all.deb
 kienzle-gdt-dicom-gdt --version
 ```
 
 Bei der Erstinstallation wird das Systemkonto `kienzle-gdt-dicom-gdt` angelegt. Der Dienst bleibt zunächst ausgeschaltet. Die DICOM-Vorgaben erlauben nur lokale Verbindungen über `127.0.0.1`. Die Paketinstallation richtet keine Freigabe ein und ändert keine Firewall-Regeln.
 
-Bei einer vorhandenen Installation direkt zum [Update](#update-von-10-11-oder-111) wechseln.
+Bei einer vorhandenen Installation direkt zum [Update](#update) wechseln.
 
 ### 2. Austauschordner wählen
 
@@ -324,12 +335,14 @@ Bei unklarem Ergebnis keine der beiden Aktionen ausführen. Nach der Klärung de
 
 </details>
 
-## Update von 1.0, 1.1 oder 1.1.1
+## Update
+
+Ein direktes Update von 1.0, 1.1, 1.1.1 oder 1.1.2 ist möglich. Für den Wechsel von 1.1.2 auf 1.1.3 bleiben die Einstellungen am M10 und das T2med-Geräteprofil unverändert.
 
 Vor dem Update laufende Übertragungen abschließen und Konfiguration sowie lokalen Datenbestand konsistent sichern. In einer Untersuchungspause die neue Datei im Downloadordner installieren.
 
 ```sh
-sudo apt install ./kienzle-gdt-dicom-gdt_1.1.2-1_all.deb
+sudo apt install ./kienzle-gdt-dicom-gdt_1.1.3-1_all.deb
 kienzle-gdt-dicom-gdt --version
 sudo -u kienzle-gdt-dicom-gdt kienzle-gdt-dicom-gdt --check
 systemctl is-active kienzle-gdt-dicom-gdt
@@ -364,7 +377,7 @@ python3 -m pip download --only-binary=:all: --no-deps --require-hashes -r requir
 make deb
 ```
 
-`make test` führt nur die Tests aus. `make deb` führt dieselben Tests aus und baut das Debian-Paket mit Prüfsumme unter `release/`. Die Tests verwenden synthetische Aufträge, temporäre Ordner und lokale DICOM-Verbindungen. Die Versionen und Prüfsummen von pydicom und pynetdicom stehen in [requirements-build.txt](requirements-build.txt). Die [Lizenzhinweise](THIRD_PARTY.txt) beziehen sich auf die mitgelieferten Bibliotheken.
+`make test` führt nur die Tests aus. `make deb` führt dieselben Tests aus und baut das Debian-Paket mit Prüfsumme unter `release/`. Die Tests verwenden synthetische Aufträge, temporäre Ordner und lokale DICOM-Verbindungen. Die Versionen und Prüfsummen von pydicom und pynetdicom stehen in [requirements-build.txt](requirements-build.txt).
 
 ## Lizenz
 

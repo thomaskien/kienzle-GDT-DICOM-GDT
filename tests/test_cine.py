@@ -47,6 +47,15 @@ class Cine(Case):
     def test_video_codecs(self):
         check_codec()
 
+    def test_mp4_uses_h264_baseline(self):
+        ds = sequence(self.put(), 3)
+        data = cine_mp4(ds, ExplicitVRLittleEndian, 25)
+        with av.open(BytesIO(data), mode="r", format="mp4") as clip:
+            self.assertEqual(sum(1 for _ in clip.decode(video=0)), 3)
+            codec = clip.streams.video[0].codec_context
+            self.assertEqual(codec.name, "h264")
+            self.assertIn(codec.profile, ("Baseline", "Constrained Baseline"))
+
     def test_existing_toml_and_limits(self):
         self.assertEqual(Config.load(ROOT / "packaging/config-1.0.toml"), Config())
         self.assertEqual(Config.load(ROOT / "config/config.samba.example.toml").mountpoint, "")

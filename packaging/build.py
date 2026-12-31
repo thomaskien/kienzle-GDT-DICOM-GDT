@@ -13,9 +13,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 P = ROOT / "packaging"
 NAME = "kienzle-gdt-dicom-gdt"
-VERSION = "1.1.2-1"
+VERSION = "1.1.3-1"
 OUT = ROOT / "release"
-EPOCH = int(os.environ.get("SOURCE_DATE_EPOCH", "1798647900"))
+EPOCH = int(os.environ.get("SOURCE_DATE_EPOCH", "1798733700"))
 
 
 def dependencies(dest):
@@ -64,6 +64,8 @@ def build(stage):
     ):
         target = "changelog.gz" if docname == "CHANGELOG.md" else docname + ".gz"
         put(doc / target, gzip.compress((ROOT / docname).read_bytes(), mtime=0))
+    screenshot = "docs/screenshots/t2med/sofortversand.png"
+    put(doc / screenshot, (ROOT / screenshot).read_bytes())
     put(
         stage / "usr/share/man/man1" / (NAME + ".1.gz"),
         gzip.compress((P / (NAME + ".1")).read_bytes(), mtime=0),
@@ -86,7 +88,7 @@ def build(stage):
         f'u {NAME} - "GDT DICOM service" /var/lib/{NAME} /usr/sbin/nologin\n',
     )
     config = f"etc/{NAME}/config.toml"
-    # Keep dpkg's original conffile byte-identical across 1.0 -> 1.1.2.
+    # Keep dpkg's original conffile byte-identical across 1.0 -> 1.1.3.
     # Otherwise dpkg asks to replace the user's Samba paths and device AEs.
     put(stage / config, (P / "config-1.0.toml").read_bytes())
     for example in ("config.example.toml", "config.samba.example.toml"):

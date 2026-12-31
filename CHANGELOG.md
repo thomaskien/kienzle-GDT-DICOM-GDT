@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.1.3
+
+- Der MP4-Export wählt das Profil H.264 Baseline direkt über PyAV, wenn die Bibliothek diese Einstellung anbietet. Damit lassen sich Cine-Loops auch mit PyAV 14.2 und FFmpeg-Konfigurationen speichern, die den bisherigen Profilnamen ablehnen. Ältere PyAV-Versionen verwenden weiterhin die bisherige Einstellung.
+- Ein zusätzlicher Test liest die erzeugte MP4 zurück und prüft das H.264-Profil und die Bildanzahl.
+- Die T2med-Anleitung zeigt den Sofortversand anhand einer Testakte. Das Debian-Paket enthält die MIT-Lizenz.
+- Für das Update von 1.1.2 sind keine Änderungen an der Konfiguration, am M10 oder in T2med erforderlich.
+
 ## 1.1.2
 
 - Beim Sofortversand mit `first` oder `each` steht in Feld `6304` der vollständige Anhangstitel, z. B. `Sonografie 30.12.2026 17:04 Uhr Bild 1` oder `Sonografie 30.12.2026 17:04 Uhr Loop 2`.

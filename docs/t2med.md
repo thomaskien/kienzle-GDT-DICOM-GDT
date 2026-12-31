@@ -52,4 +52,10 @@ Für einen dauerhaften Betrieb den Netzwerk-Mount über die vorhandene Systemver
 3. Der leere Messwertblock mit `8410`, `8411`, `8432` und `8439` entfällt bei `"first"` und `"each"`. Die ursprüngliche Studienzeit bleibt in `6200` und `6201`. Für den Überschriftentext zählt die Auftragsannahme in `practice_timezone`. Siehe [GDT 2.1, Satzart 6310](https://www.qms-standards.de/files/GDT_2_1_0501_english.pdf#page=22).
 4. Erfordert die T2med-Konfiguration zu jeder Anlage einen Text, unter `[gdt]` den Wert `immediate_text = "each"` setzen. Für die vorherige vollständige Ausgabe `"classic"` verwenden. Nach jeder Änderung den Dienst neu starten und einen neuen Testauftrag verwenden. Ungeklärte Importe vor einem erneuten Versand prüfen.
 
-Weiterführend [T2med-Hilfe zur Geräteanbindung über GDT](https://hilfe.t2med.de/schnittstellen/geraeteanbindung-ueber-gdt/). Screenshots aus einem Testbestand können später unter `docs/screenshots/t2med/` ergänzt werden.
+### Beispiel aus einer T2med-Testakte
+
+Im Ausschnitt sind die Bilder 3 bis 6 derselben Untersuchung zu sehen. Der grüne Anhangstitel (Feld `6304`) enthält jeweils die nächste Bildnummer. Darunter erscheint bei jeder Aufnahme derselbe Befundtext (Feld `6220`). Das entspricht dem [Sofortversand mit `immediate_text = "each"`](../README.md#praxisbeispiel-für-t2med).
+
+![T2med-Testakte mit den Bildern 3 bis 6 und dem wiederholten Text „Sonografie 30.12.2026 17:30 Uhr automatischer Bildimport“](screenshots/t2med/sofortversand.png)
+
+Weitere Hinweise gibt die [T2med-Hilfe zur Geräteanbindung über GDT](https://hilfe.t2med.de/schnittstellen/geraeteanbindung-ueber-gdt/).
