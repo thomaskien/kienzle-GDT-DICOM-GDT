@@ -149,6 +149,22 @@ class Store:
                 for row in db.execute("SELECT * FROM orders WHERE closed IS NULL")
             ]
 
+    def finish_on_startup(self):
+        """Under the service lock, before accepting any new DICOM or GDT traffic."""
+        with self.session(True) as db:
+            now = self.now()
+            order = db.execute("SELECT * FROM orders WHERE closed IS NULL").fetchone()
+            if order:
+                self._finish(db, order, now)
+            # Also drain orders already in MPPS grace. Queue creation, packet
+            # assignment and closure commit together. Output handles retries.
+            pending = 0
+            for waiting in mpps.ready(db, self.cfg, now, self._busy, flush=True):
+                self._queue(db, waiting, now)
+                pending += 1
+        if order or pending:
+            logging.info("Neustart · Worklist geleert · vorhandene Pakete werden weiter übergeben")
+
     def expire(self):
         with self.session(True) as db:
             self._expire(db, self.now())
@@ -172,7 +188,10 @@ class Store:
 
     def procedure_step(self, uid, ds, peer, create):
         with self.session(True) as db:
-            return mpps.update(db, uid, ds, peer, create, self.now(), matches_order)
+            now = self.now()
+            self._expire(db, now)
+            return mpps.update(db, uid, ds, peer, create, now, matches_order,
+                               self.cfg.mpps_end_statuses)
 
     def _expire(self, db, now):
         for waiting in mpps.ready(db, self.cfg, now, self._busy):
@@ -183,10 +202,7 @@ class Store:
         if order["mode"] == "mpps":
             if self._busy(order["study"]):
                 return
-            start = db.execute(
-                "SELECT started FROM mpps WHERE study=?", (order["study"],)
-            ).fetchone()
-            last = max(order["created"], start[0] or 0, order["last_image"] or 0)
+            last = order["last_image"] or order["created"]
             deadline = last + self.cfg.mpps_timeout
         elif order["last_image"] is None:
             deadline = order["created"] + self.cfg.pending_timeout

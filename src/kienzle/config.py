@@ -19,6 +19,7 @@ KEYS = {
     "storage.port": "store_port",
     "mpps.ae_title": "mpps_aet",
     "mpps.port": "mpps_port",
+    "mpps.end_statuses": "mpps_end_statuses",
     "mpps.timeout": "mpps_timeout",
     "mpps.grace_period": "mpps_grace",
     "mpps.reference_timeout": "mpps_reference_timeout",
@@ -57,6 +58,7 @@ class Config:
     pending_timeout: int = 1800
     mpps_aet: str = "KIENZLE_MPPS"
     mpps_port: int = 11114
+    mpps_end_statuses: tuple = ("COMPLETED", "DISCONTINUED")
     mpps_timeout: int = 1800
     mpps_grace: int = 10
     mpps_reference_timeout: int = 120  # Read and round-trip legacy 1.2 TOML only.
@@ -75,7 +77,7 @@ class Config:
             "dicom": "bind_ip allowed_network device_ae max_file_mib max_cine_mib cine_fps",
             "worklist": "ae_title port",
             "storage": "ae_title port transfer_mode end_exam_timeout immediate_timeout pending_timeout",
-            "mpps": "ae_title port timeout grace_period reference_timeout",
+            "mpps": "ae_title port end_statuses timeout grace_period reference_timeout",
             "archive": "enabled directory",
             "service": "state_directory log_level",
         }
@@ -87,6 +89,8 @@ class Config:
                 if key not in groups[group].split():
                     raise ValueError(f"Unbekannter Schlüssel {group}.{key}")
                 opts[KEYS.get(f"{group}.{key}", key)] = value
+        if isinstance(opts.get("mpps_end_statuses"), list):
+            opts["mpps_end_statuses"] = tuple(opts["mpps_end_statuses"])
         return cls(**opts)
 
     def commented(self):
@@ -111,6 +115,10 @@ class Config:
         for f in fields(self):
             if type(getattr(self, f.name)) is not f.type:
                 raise ValueError(f"Falscher TOML-Datentyp für {f.name}")
+        for status in self.mpps_end_statuses:
+            if (not isinstance(status, str) or not re.fullmatch(r"[A-Z0-9_ ]{1,16}", status)
+                    or status != status.strip() or status == "IN PROGRESS"):
+                raise ValueError("mpps.end_statuses erwartet DICOM-Statuswerte außer IN PROGRESS")
         if self.satzart not in (6302, 6311):
             raise ValueError("gdt.satzart muss die Zahl 6302 oder 6311 sein")
         if self.immediate_text not in ("first", "each", "classic"):

@@ -1,4 +1,4 @@
-# kienzle-gdt-dicom-gdt 1.2.1
+# kienzle-gdt-dicom-gdt 1.2.2
 # Nach jeder Änderung mit --check-config prüfen und den Dienst neu starten.
 # Jeder Schlüssel darf pro Abschnitt genau einmal vorkommen. Zeiten in ganzen Sekunden.
 # Pfade aus Sicht des Linux-Dienstes immer absolut, ohne ".." und getrennt vom Archiv.
@@ -83,16 +83,20 @@ pending_timeout = 1800
 
 [mpps]
 # Nur bei transfer_mode = "mpps" aktiv. Ziel-AE am Gerät mit dem Storage-Ziel
-# verknüpfen. N-CREATE startet den Schritt, N-SET meldet COMPLETED oder DISCONTINUED.
+# verknüpfen. Nur GDT startet den Auftrag. MPPS wird mit 0000 bestätigt.
 ae_title = "KIENZLE_MPPS"
 # Eigener TCP-Port für MPPS und C-ECHO (1024–65535).
 port = 11114
+# Abschluss bei einem dieser Statuswerte im MPPS N-SET (0040,0252).
+# Mehrere Werte als Liste, z. B. ["COMPLETED", "DISCONTINUED", "FINISHED"].
+# [] schaltet nur den MPPS-Abschluss aus. IN PROGRESS ist für die Zuordnung reserviert.
+end_statuses = ["COMPLETED", "DISCONTINUED"]
 # Ende nach so vielen Sekunden ohne neue Aufnahme (> 0, 1800 = 30 Minuten).
-# Die Frist beginnt mit Auftrag, MPPS-Start oder letzter neuer Aufnahme, je nachdem,
-# was zuletzt geschah. Duplikate und Worklist-Abfragen verlängern sie nicht.
+# Ab GDT-Eingang oder letzter neuer Aufnahme. MPPS verlängert die Frist nicht.
+# Ein Dienststart schließt offene Aufträge sofort ab, auch nach einem Update.
 timeout = 1800
 # Nachlauf ab Ende und erneut ab jeder neuen Aufnahme (> 0). Anschließend gehen
-# Bilder und Loops gebündelt ans PVS, auch bei DISCONTINUED mit Warnung im Protokoll.
+# Bilder und Loops gebündelt ans PVS. DISCONTINUED als Abschluss erzeugt eine Warnung.
 # Spätere Aufnahmen nach fertigem Paket landen zur Prüfung unter pruefen/.
 grace_period = 10
 # Nur für die Kompatibilität mit 1.2. Seit 1.2.1 ohne Wirkung. Maßgeblich sind

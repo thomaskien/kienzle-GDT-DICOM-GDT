@@ -138,7 +138,7 @@ class ProcedureStep(Case):
             self.assertNotIn(secret, line)
         self.assertTrue(self.store.active())
 
-    def test_worklist_midnight_practice_date_and_legacy_order(self):
+    def test_worklist_midnight_practice_date_and_saved_timestamp(self):
         self.clock = datetime(2027, 1, 1, 23, 5, tzinfo=timezone.utc).timestamp()
         self.restart(practice_timezone="Europe/Berlin")
         step = self.put().ScheduledProcedureStepSequence[0]
@@ -196,7 +196,7 @@ class ProcedureStep(Case):
         self.assertIsNone(self.store.head())
         self.assertEqual(self.store.status()["buffered"], 0)
 
-    def test_network_requires_correct_ae_and_rejects_bad_requests(self):
+    def test_network_requires_correct_ae_and_acknowledges_bad_requests(self):
         with self.servers(device_ae="M10"):
             item = self.put()
             with mpps_connection(self.cfg, calling="OTHER") as assoc:
@@ -204,16 +204,17 @@ class ProcedureStep(Case):
             with mpps_connection(self.cfg, called="OTHER") as assoc:
                 self.assertFalse(assoc.is_established)
             with mpps_connection(self.cfg) as assoc:
-                self.assertEqual(assoc.send_n_set(finish(), MPPS, self.uid)[0].Status, 0x0112)
+                self.assertEqual(assoc.send_n_set(finish(), MPPS, self.uid)[0].Status, 0)
                 ds = start(item)
                 ds.PerformedProcedureStepStatus = "COMPLETED"
-                self.assertEqual(assoc.send_n_create(ds, MPPS, self.uid)[0].Status, 0x0106)
+                self.assertEqual(assoc.send_n_create(ds, MPPS, self.uid)[0].Status, 0)
+                self.assertTrue(self.store.active())
                 ds = start(item)
                 self.assertEqual(assoc.send_n_create(ds, MPPS, self.uid)[0].Status, 0)
-                self.assertEqual(assoc.send_n_create(ds, MPPS, self.uid)[0].Status, 0x0111)
+                self.assertEqual(assoc.send_n_create(ds, MPPS, self.uid)[0].Status, 0)
             self.assertTrue(self.store.active())
 
-    def test_network_separate_associations_and_restart(self):
+    def test_network_separate_associations_and_reopened_database(self):
         with self.servers():
             item = self.put()
             self.send(image(item))
@@ -221,7 +222,7 @@ class ProcedureStep(Case):
                 self.assertEqual(assoc.send_n_create(start(item), MPPS, self.uid)[0].Status, 0)
         with self.servers():
             with mpps_connection(self.cfg, calling="OTHER") as assoc:
-                self.assertEqual(assoc.send_n_set(finish(), MPPS, self.uid)[0].Status, 0x0124)
+                self.assertEqual(assoc.send_n_set(finish(), MPPS, self.uid)[0].Status, 0)
             self.assertTrue(self.store.active())
             with mpps_connection(self.cfg) as assoc:
                 self.assertEqual(assoc.send_n_set(finish(), MPPS, self.uid)[0].Status, 0)
@@ -299,12 +300,15 @@ class ProcedureStep(Case):
         self.tick(10)
         self.verify_packet("00123", 1)
 
-    def test_unfinished_mpps_timeout_from_start_no_empty_result(self):
+    def test_unfinished_mpps_timeout_from_gdt_no_empty_result(self):
         self.restart(mpps_timeout=60)
         item = self.put()
         self.tick(40)
         self.begin(item)
-        self.tick(59)
+        self.tick(15)
+        self.begin(item)
+        self.end(status="IN PROGRESS")
+        self.tick(4)
         self.assertTrue(self.store.active())
         self.tick(1)
         self.assertFalse(self.store.active())
@@ -364,7 +368,8 @@ class ProcedureStep(Case):
         ds.ScheduledStepAttributesSequence.append(Dataset())
         self.assertNotEqual(self.store.procedure_step(self.uid, ds, PEER, True), 0)
         self.begin(item)
-        self.assertNotEqual(self.store.procedure_step(generate_uid(), start(item), PEER, True), 0)
+        self.assertEqual(self.store.procedure_step(generate_uid(), start(item), PEER, True), 0)
+        self.assertEqual(self.store.procedure_step(generate_uid(), start(item), "other", True), 0x0124)
         self.assertEqual(self.store.procedure_step(self.uid, finish(), "127.0.0.1/X", False), 0x0124)
         ds = finish()
         ds.PatientID = "9999"

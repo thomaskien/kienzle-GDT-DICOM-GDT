@@ -9,6 +9,7 @@ from threading import Thread
 from pydicom.dataset import Dataset
 from pydicom.uid import (
     UID,
+    generate_uid,
     ExplicitVRBigEndian,
     ExplicitVRLittleEndian,
     ImplicitVRLittleEndian,
@@ -248,31 +249,45 @@ class Services:
             return 0xC210
 
     def procedure_step(self, event):
+        # Acknowledge receipt independently of local processing. Never apply
+        # this policy to C-STORE, which must report actual storage failures.
         create = event.event == evt.EVT_N_CREATE
         operation = "N-CREATE" if create else "N-SET"
         phase = "Befehlsdaten"
+        response = None
         try:
             request = event.request
+            uid = request.AffectedSOPInstanceUID if create else request.RequestedSOPInstanceUID
+            if create and not uid:
+                # pynetdicom needs an instance UID in a successful response.
+                uid = generate_uid(prefix=None)
+                response = Dataset()
+                response.AffectedSOPInstanceUID = uid
             cls = request.AffectedSOPClassUID if create else request.RequestedSOPClassUID
             if cls != MPPS or event.context.abstract_syntax != MPPS:
-                return mpps.reject(create, 0x0118, "SOP-Klasse passt nicht zu MPPS"), None
-            uid = request.AffectedSOPInstanceUID if create else request.RequestedSOPInstanceUID
+                logging.warning("MPPS · %s · bestätigt 0000 · ignoriert · SOP-Klasse", operation)
+                return 0x0000, response
             phase = "AttributeList" if create else "ModificationList"
             ds = event.attribute_list if create else event.modification_list
             sender = event.assoc.requestor
             peer = f"{sender.address}/{sender.ae_title}"
             phase = "Auftragsprüfung"
-            status = self.store.procedure_step(uid, ds, peer, create)
-            if not status:
-                state = str(ds.get("PerformedProcedureStepStatus", "")).strip()
-                self.info("MPPS", f"{state or 'Aktualisierung'} · {operation}")
-            return status, None
-        except (OSError, sqlite3.Error) as error:
-            reason = "Speicher oder Datenbank prüfen · " + type(error).__name__
-            return mpps.reject(create, 0x0110, reason), None
+            result = self.store.procedure_step(uid, ds, peer, create)
+            if result == 0:
+                state = mpps.status_text(ds)
+                if create:
+                    action = "Kennung zugeordnet"
+                elif state in self.cfg.mpps_end_statuses:
+                    action = "Abschluss"
+                else:
+                    action = "Auftrag unverändert"
+                self.info("MPPS", f"{state} · {operation} · bestätigt 0000 · {action}")
         except Exception as error:
-            reason = phase + " · " + type(error).__name__
-            return mpps.reject(create, 0x0106, reason), None
+            if isinstance(error, (OSError, sqlite3.Error)):
+                phase = "Speicher oder Datenbank prüfen"
+            logging.error("MPPS · %s · bestätigt 0000 · Verarbeitung fehlgeschlagen · %s · %s",
+                          operation, phase, type(error).__name__)
+        return 0x0000, response
 
     def start(self):
         c = self.cfg

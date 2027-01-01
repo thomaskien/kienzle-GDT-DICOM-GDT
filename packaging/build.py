@@ -13,9 +13,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 P = ROOT / "packaging"
 NAME = "kienzle-gdt-dicom-gdt"
-VERSION = "1.2.1-1"
+VERSION = "1.2.2-1"
 OUT = ROOT / "release"
-EPOCH = int(os.environ.get("SOURCE_DATE_EPOCH", "1798845000"))
+EPOCH = int(os.environ.get("SOURCE_DATE_EPOCH", "1798847340"))
 
 
 def dependencies(dest):

@@ -1,3 +1,11 @@
+kienzle-gdt-dicom-gdt (1.2.2-1) unstable; urgency=medium
+
+  * Use the GDT order as the sole start and match multiple MPPS identifiers.
+  * Acknowledge MPPS notifications, log local failures and configure end_statuses.
+  * Flush open orders once on service startup and add a live journal monitor.
+
+ -- Dr. Thomas Kienzle <tk@mampf.net>  Sat, 02 Jan 2027 00:49:00 +0100
+
 kienzle-gdt-dicom-gdt (1.2.1-1) unstable; urgency=medium
 
   * Treat MPPS as a procedure signal and group images by accepted C-STORE.

@@ -1,4 +1,4 @@
-.TH KIENZLE-GDT-DICOM-GDT 1 "2027-01-02" "1.2.1" "User Commands"
+.TH KIENZLE-GDT-DICOM-GDT 1 "2027-01-02" "1.2.2" "User Commands"
 .SH NAME
 kienzle\-gdt\-dicom\-gdt \- exchange GDT orders and DICOM ultrasound images
 .SH SYNOPSIS
@@ -10,7 +10,11 @@ kienzle\-gdt\-dicom\-gdt \- exchange GDT orders and DICOM ultrasound images
 Run a single-entry DICOM worklist and an ultrasound storage service.
 Read GDT orders from a local or mounted directory and return GDT 6310 files with PNG and MP4 attachments.
 Set transfer_mode to mpps in the storage section to enable the MPPS server on TCP port 11114.
-A terminal step, a new order or inactivity initiates grouped delivery after a grace period.
+Only a GDT order starts an examination. The MPPS end_statuses list, a new
+order or inactivity initiates grouped delivery after a grace period. MPPS
+requests are acknowledged even when ignored or local processing fails.
+On service startup any open order is closed and remaining images are queued
+without a grace period. Existing packets retain their delivery state.
 Worklist dates use the configured practice time zone.
 Only accepted C-STORE images are included. MPPS image references and the legacy
 reference_timeout setting are ignored. Increase grace_period for slow transfers.
@@ -35,6 +39,11 @@ Also check H.264 codec availability, mount and permissions of exchange directori
 .TP
 .B \-\-status
 Report counts and outstanding packet identifiers without patient names.
+.TP
+.B \-\-monitor
+Follow the last 40 matching service messages and new events in the systemd
+journal, using the configured practice time zone. Press Ctrl-C to exit.
+Requires journal read access. Set log_level to INFO to see normal events.
 .TP
 .BI "\-\-resolve " "id retry|collected"
 While stopped, resolve an interrupted publication after checking the receiving system.

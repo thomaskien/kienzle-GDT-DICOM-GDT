@@ -1,7 +1,7 @@
 # kienzle-gdt-dicom-gdt
 
 **GDT 2.1 ↔ DICOM für die Sonografie unter Debian und Ubuntu**  
-Vorabversion 1.2.1 · [Änderungen](CHANGELOG.md) · [Geräteprofil](GDTGeraet_Sono_Konfiguration.json) · [Windows-Platzhalter](dummy.bat)
+Vorabversion 1.2.2 · [Änderungen](CHANGELOG.md) · [Geräteprofil](GDTGeraet_Sono_Konfiguration.json) · [Windows-Platzhalter](dummy.bat)
 
 [Downloads](#downloads) · [MPPS am M10](#mpps-am-m10) · [Praxisbeispiel](#praxisbeispiel-für-t2med) · [Installation](#installation) · [Konfiguration](#konfiguration) · [Fehlersuche](#fehlersuche) · [Update](#update) · [Paket bauen](#aus-dem-quellcode-bauen)
 
@@ -25,8 +25,9 @@ Der Dienst läuft unter systemd. Er benötigt weder einen FHIR-Zugang noch eine 
 | [1.1.3](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.1.3) | Vorabversion mit verbessertem MP4-Export, Praxistest am M10 steht aus | [Testpaket](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.1.3/kienzle-gdt-dicom-gdt_1.1.3-1_all.deb) | [T2med-Profil und Platzhalter](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.1.3/T2med-Sono-Windows.zip) |
 | [1.2](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.2) | Vorabversion mit MPPS und verbessertem MP4-Export für den M10-Praxistest | [Testpaket](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2/kienzle-gdt-dicom-gdt_1.2-1_all.deb) | [T2med-Profil und Platzhalter](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2/T2med-Sono-Windows.zip) |
 | [1.2.1](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.2.1) | Vorabversion mit Korrekturen für End Exam und Worklist-Datum | [Testpaket](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2.1/kienzle-gdt-dicom-gdt_1.2.1-1_all.deb) | [T2med-Profil und Platzhalter](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2.1/T2med-Sono-Windows.zip) |
+| [1.2.2](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.2.2) | Vorabversion mit Live-Monitor, Neustartversand und konfigurierbarem MPPS-Abschluss | [Testpaket](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2.2/kienzle-gdt-dicom-gdt_1.2.2-1_all.deb) | [T2med-Profil und Platzhalter](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2.2/T2med-Sono-Windows.zip) |
 
-Die folgenden Befehle verwenden **1.2.1**. Das [direkte Update von 1.1.2 oder 1.2](#update) ist möglich. Für das bewährte Paket gilt die [Anleitung zu 1.1.2](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/blob/v1.1.2/README.md). Die Windows-Dateien bleiben unverändert.
+Die folgenden Befehle verwenden **1.2.2**. Das [direkte Update von 1.1.2 bis 1.2.1](#update) ist möglich. Für das bewährte Paket gilt die [Anleitung zu 1.1.2](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/blob/v1.1.2/README.md). Die Windows-Dateien bleiben unverändert.
 
 ## Kompatible Ultraschallgeräte
 
@@ -38,22 +39,31 @@ Das Zimmer M10 ist das Referenzgerät. Mit Version 1.1.2 wurden am M10 die Workl
 
 ## MPPS am M10
 
-**Mit End Exam eine Untersuchung gemeinsam zurückgeben.** Das M10 kann jede Aufnahme beim Speichern senden. Der Dienst sammelt sie bis zum Abschluss. Ein zusätzlicher leerer Bildverweis des M10 konnte in 1.2 die Abschlussmeldung blockieren. Der entsprechende Ablauf ist in 1.2.1 mit einem simulierten Gerät getestet. Der Praxistest dieses Pakets am M10 steht noch aus.
+**Mit End Exam eine Untersuchung gemeinsam zurückgeben.** Das M10 kann jede Aufnahme beim Speichern senden. Der Dienst sammelt sie bis zum Abschluss. Die Abläufe von 1.2.2 wurden mit einem simulierten Gerät getestet. Der Praxistest am M10 steht noch aus.
 
 1. Beim [Update](#update) die eigene Konfiguration behalten. Unter `[storage]` genau die Zeile `transfer_mode = "mpps"` setzen. Die bisherigen Werte für Worklist, Storage, Netz und GDT beibehalten. Der Abschnitt `[mpps]` ist bei Verwendung der Standardwerte optional.
 2. Mit `kienzle-gdt-dicom-gdt --check-config` prüfen und den Dienst neu starten. Die Ausgabe muss `mpps` und `KIENZLE_MPPS:11114` enthalten, sofern die Standardwerte gelten.
 3. Am M10 zusätzlich das [MPPS-Ziel einrichten](docs/zimmer-m10.md#mpps-einrichten-und-testen) und dem Storage-Ziel zuordnen. TCP 11114 vom M10 zum Server zulassen. Das T2med-Profil bleibt gleich.
 4. Über die Worklist eine neue Testuntersuchung beginnen, zwei Bilder und einen Loop speichern. Am M10 die Untersuchung abschließen. Nach dem Nachlauf in der [Testakte alle drei Anlagen kontrollieren](docs/t2med.md#gebündelte-rückgabe-mit-mpps).
 
-Das **erste** dieser Ereignisse nimmt die Untersuchung aus der Worklist und leitet die Rückgabe ein.
+### Was löst die Rückgabe aus?
 
-- Das M10 meldet per MPPS `COMPLETED` oder einen Abbruch mit `DISCONTINUED`. Bei Abbruch protokolliert der Dienst eine Warnung und übergibt die vorhandenen Aufnahmen.
-- Ein neuer gültiger GDT-Auftrag geht ein, auch für dieselbe Person. Er steht sofort auf der Worklist.
-- 30 Minuten vergehen ohne neue Aufnahme, gerechnet ab Auftrag, MPPS-Start oder letzter neuer Aufnahme, je nachdem, was zuletzt geschah.
+| Ereignis | Aktion im MPPS-Modus |
+| --- | --- |
+| Gültiger GDT-Eingang | Untersuchung starten und Worklist befüllen |
+| MPPS `IN PROGRESS` | Empfang bestätigen und passende Kennung merken. Auch eine weitere Kennung für denselben Auftrag ist möglich. Der Timeout bleibt unverändert. |
+| C-STORE | Zugeordnete Aufnahmen speichern. Jede neue Aufnahme startet die Inaktivitätsfrist erneut. |
+| MPPS `COMPLETED` | Untersuchung abschließen, sofern dieser Wert in `end_statuses` steht |
+| MPPS `DISCONTINUED` | Unter derselben Bedingung mit Warnung abschließen |
+| Neuer gültiger GDT-Auftrag | Vorherige Untersuchung abschließen und neuen Auftrag übernehmen |
+| Timeout | Nach 30 Minuten ohne neue Aufnahme ab GDT-Eingang oder letzter neuer Aufnahme abschließen |
+| Dienststart | Offenen Auftrag abschließen und ausstehende Aufnahmen sofort für den Versand einreihen |
+
+**Der Dienst bestätigt MPPS N-CREATE und N-SET mit `0000`.** Das gilt auch bei unbekannter Kennung, unpassenden Auftragsangaben oder einem lokalen Verarbeitungsfehler. Der Monitor zeigt den Unterschied. Die Geräteanzeige allein bestätigt weder den Abschluss noch den Import. Eine unbekannte Kennung schließt keinen anderen Auftrag. Die Zugangskontrolle für DICOM und die Fehlerantworten von C-STORE bleiben erhalten.
 
 Die GDT entsteht standardmäßig frühestens **10 Sekunden** nach dem Abschluss und der letzten neuen Aufnahme. Jede weitere Aufnahme innerhalb des Nachlaufs startet die Frist erneut. Laufende Konvertierungen dürfen fertig werden.
 
-Seit 1.2.1 signalisiert MPPS Beginn und Ende der Untersuchung. Der Dienst ignoriert die MPPS-Bildliste vollständig, auch bei leeren oder unvollständigen Einträgen. Für das Paket zählen die per C-STORE empfangenen und eindeutig zugeordneten Aufnahmen. **Fehlende Übertragungen erkennt der Dienst dadurch nicht.** Bei langsamen Verbindungen oder langen Loops `grace_period` verlängern und die Gerätewarteschlange prüfen.
+Nur ein gültiger GDT-Auftrag beginnt eine Untersuchung. MPPS liefert zusätzliche Meldungen. Der Dienst ignoriert die MPPS-Bildliste vollständig, auch bei leeren oder unvollständigen Einträgen. Für das Paket zählen die per C-STORE empfangenen und eindeutig zugeordneten Aufnahmen. **Fehlende Übertragungen erkennt der Dienst dadurch nicht.** Bei langsamen Verbindungen oder langen Loops `grace_period` verlängern und die Gerätewarteschlange prüfen.
 
 Nach Fertigstellung des Pakets erzeugen weitere Aufnahmen derselben Studie keine zweite automatische GDT. Sie liegen als DICOM-Dateien in `pruefen/`. Ohne bisheriges Paket können nachgereichte erste Aufnahmen nach dem Nachlauf noch gemeinsam ausgegeben werden. Je GDT sind maximal 500 Anlagen möglich. Größere Studien werden aufgeteilt.
 
@@ -80,7 +90,7 @@ Bei diesem Profil liefert jede Aufnahme eine eigene GDT. Für die zweite Aufnahm
 | `6220` · Befundtext | Sonografie 14.05.2026 09:15 Uhr automatischer Bildimport |
 | `6304` · Anhangstitel | Sonografie 14.05.2026 09:15 Uhr Bild 2 |
 
-Ein anschließender Clip heißt `Sonografie 14.05.2026 09:15 Uhr Loop 3`. Die Nummer folgt der Empfangsreihenfolge. Sie bleibt über einen Neustart erhalten und beginnt bei einem neuen Auftrag wieder bei 1. Ein Duplikat verbraucht keine Nummer.
+Ein anschließender Clip heißt `Sonografie 14.05.2026 09:15 Uhr Loop 3`. Die Nummer folgt der Empfangsreihenfolge und beginnt bei einem neuen Auftrag wieder bei 1. Ein Duplikat verbraucht keine Nummer.
 
 Der [Screenshot aus einer T2med-Testakte](docs/t2med.md#beispiel-aus-einer-t2med-testakte) zeigt, wie die fortlaufenden Bildtitel und der wiederholte Befundtext in der Karteikarte erscheinen.
 
@@ -97,7 +107,7 @@ Benötigt werden Linux mit systemd, Python ab 3.10, lokaler Speicher für die Da
 Im Ordner mit der Paketdatei ausführen. Liegt die zugehörige `SHA256SUMS` vor, lässt sich die Datei vorher mit `sha256sum --ignore-missing -c SHA256SUMS` prüfen.
 
 ```sh
-sudo apt install ./kienzle-gdt-dicom-gdt_1.2.1-1_all.deb
+sudo apt install ./kienzle-gdt-dicom-gdt_1.2.2-1_all.deb
 kienzle-gdt-dicom-gdt --version
 ```
 
@@ -180,7 +190,7 @@ Die ersten beiden Prüfungen sollten `OK` ergeben, die letzte `active`. Bei spä
 
 Die Konfiguration liegt in `/etc/kienzle-gdt-dicom-gdt/config.toml`. Vollständige Beispiele gibt es für [externen SMB-Mount](config/config.example.toml) und [lokales Samba](config/config.samba.example.toml). Nach der Installation stehen beide unter `/usr/share/doc/kienzle-gdt-dicom-gdt/examples/`.
 
-Die sieben Abschnitte enthalten zusammen 35 Optionen. `--print-config` zeigt alle wirksamen Werte mit Kommentaren. Die Tabellen nennen die Standardwerte für fehlende Schlüssel. Zeichenketten brauchen Anführungszeichen. Zahlen und die Wahrheitswerte `true` und `false` stehen ohne Anführungszeichen. Unbekannte Optionen, falsche Datentypen und doppelte Schlüssel verhindern den Start.
+Die sieben Abschnitte enthalten zusammen 36 Optionen. `--print-config` zeigt alle wirksamen Werte mit Kommentaren. Die Tabellen nennen die Standardwerte für fehlende Schlüssel. Zeichenketten brauchen Anführungszeichen. Zahlen und die Wahrheitswerte `true` und `false` stehen ohne Anführungszeichen. Unbekannte Optionen, falsche Datentypen und doppelte Schlüssel verhindern den Start.
 
 ### Versand und Befundtext
 
@@ -192,7 +202,9 @@ Die sieben Abschnitte enthalten zusammen 35 Optionen. `--print-config` zeigt all
 
 Ein neuer gültiger Auftrag löst den Vorgänger in allen Modi ab, auch wenn dieselbe Person erneut aufgerufen wird. Ohne Bild gilt in `immediate` und `end_exam` der Wert `pending_timeout`, in `mpps` der Wert `[mpps] timeout`. Es entsteht keine leere Ergebnisdatei. Worklist-Abfragen, Duplikate und unzugeordnete Bilder verlängern die Fristen nicht.
 
-`end_exam` verwendet ausschließlich die Sendepause und den Auftragswechsel. Sehr lange Übertragungspausen können dabei zu weiteren Rückgaben führen. Der Versandmodus wird pro Auftrag gespeichert. Nach einem Neustart gelten geänderte Zeitlimits auch für noch offene Aufträge. Den Modus in einer Untersuchungspause wechseln.
+**Beim Start des Dienstes** werden in allen drei Modi noch offene Aufträge abgeschlossen. Das gilt auch bei einem Update mit Neustart oder einem automatischen Neustart nach einem Ausfall. Der Dienst leert die Worklist und übergibt vorhandene, noch nicht zu Paketen gehörende Aufnahmen ohne weiteren Nachlauf. Ohne Aufnahmen entsteht keine leere GDT. Bereits versandte Bilder werden nicht erneut eingereiht. Ist die Freigabe belegt oder unerreichbar, warten die Pakete im regulären Ausgang. Vor einem geplanten Neustart Übertragungen am Gerät beenden.
+
+Im laufenden Betrieb verwendet `end_exam` die Sendepause und den Auftragswechsel. Sehr lange Übertragungspausen können zu weiteren Rückgaben führen.
 
 | `[gdt] immediate_text` | Befundtext in `6220` | Anhangstitel in `6304` |
 | --- | --- | --- |
@@ -256,12 +268,22 @@ Für die drei Kennungen sind ASCII-Buchstaben, Ziffern, Bindestrich und Unterstr
 
 ### `[mpps]` – Untersuchungsabschluss
 
-Nur bei `transfer_mode = "mpps"` öffnet der Dienst den dritten Port. Die Zuordnung benötigt beim Start die Patienten-ID und genau einen geplanten Schritt mit passender Studien-UID. Meldungen zum Verlauf müssen dieselbe MPPS-Instanz, Absender-IP und denselben aufrufenden AE-Titel verwenden. Ein Schritt pro Studie wird unterstützt. [Ablauf und Ausnahmen](#mpps-am-m10) gelten auch über einen Neustart hinweg.
+Nur bei `transfer_mode = "mpps"` öffnet der Dienst den dritten Port. Für die Zuordnung erwartet er bei N-CREATE die Patienten-ID und genau einen geplanten Schritt mit passender Studien-UID. Weitere Kennungen desselben Geräts dürfen zum selben offenen Auftrag gehören. Ein N-SET benötigt eine zugeordnete MPPS-Kennung sowie die passende Absender-IP und den aufrufenden AE-Titel. Ein verspäteter Abschluss ändert keinen nachfolgenden Auftrag.
+
+Das M10 sendet bei **End Exam** im DICOM-Feld `PerformedProcedureStepStatus` (0040,0252) den Text `COMPLETED`. Zum Ergänzen eines weiteren Abschlusswertes die Zeile im vorhandenen Abschnitt ändern.
+
+```toml
+[mpps]
+end_statuses = ["COMPLETED", "DISCONTINUED", "FINISHED"]
+```
+
+Der Dienst vergleicht den vollständigen Status nach Entfernen äußerer Leerzeichen. Pro Wert sind 1 bis 16 Großbuchstaben, Ziffern, Leerzeichen oder Unterstriche zulässig. `IN PROGRESS` ist reserviert. Bei `[]` bleiben Auftragswechsel, Timeout und Dienststart als Abschlusswege aktiv.
 
 | Schlüssel | Standard | Bedeutung |
 | --- | --- | --- |
 | `ae_title` | `"KIENZLE_MPPS"` | Ziel-AE für N-CREATE, N-SET und C-ECHO |
 | `port` | `11114` | TCP-Port am Linux-Server |
+| `end_statuses` | `["COMPLETED", "DISCONTINUED"]` | Jeder aufgeführte N-SET-Status kann den zugeordneten Auftrag abschließen. |
 | `timeout` | `1800` | Sekunden ohne neue Aufnahme bis zum Abschluss |
 | `grace_period` | `10` | Nachlauf nach Abschluss und nach der letzten Aufnahme |
 | `reference_timeout` | `120` | Nur zur Kompatibilität mit 1.2 lesbar. Seit 1.2.1 ohne Wirkung. Für den Nachlauf gilt `grace_period`. |
@@ -307,6 +329,25 @@ Die Größenprüfung erfolgt nach dem Empfang im Arbeitsspeicher. Große Loops u
 
 ## Betrieb und Diagnose
 
+**Live-Monitor** · Mit Leserechten für das systemd-Journal ausführen.
+
+```sh
+sudo kienzle-gdt-dicom-gdt --monitor
+```
+
+Der Monitor zeigt die letzten 40 passenden Meldungen und danach laufend neue Ereignisse in Praxiszeit. Für die vollständige Ausgabe `log_level = "INFO"` in `[service]` verwenden. `Strg+C` beendet nur die Anzeige. Der Monitor öffnet keine DICOM-Ports und startet keinen Versand. Er zeigt technische Dienstmeldungen statt DICOM-Rohdaten.
+
+| Meldung | Bedeutung |
+| --- | --- |
+| `FIND` und `STORE` | Worklist-Treffer und Bildempfang |
+| `MPPS · IN PROGRESS` | Die Kennung kann dem offenen GDT-Auftrag zugeordnet werden, wenn „Kennung zugeordnet“ folgt. |
+| `bestätigt 0000 · ignoriert` | Die Antwort ans Gerät ist positiv. Der Grund für die verworfene Meldung folgt in derselben Zeile. |
+| `Verarbeitung fehlgeschlagen` | Der Dienst konnte die Meldung intern nicht verarbeiten. Speicher und Dienstprotokoll prüfen. |
+| `Abschluss` | Bei erfolgreicher Zuordnung läuft der Nachlauf. |
+| `publishing`, `waiting`, `collected` | Bereitstellung, Warten auf Abholung und beobachtete Abholung durch das PVS |
+
+Weitere Prüfungen
+
 ```sh
 systemctl status kienzle-gdt-dicom-gdt
 sudo journalctl -u kienzle-gdt-dicom-gdt -n 50 --no-pager
@@ -325,6 +366,7 @@ sudo -u kienzle-gdt-dicom-gdt kienzle-gdt-dicom-gdt --status
 | `--print-config` | Alle wirksamen Einstellungen als kommentierte TOML ausgeben, auch bei älteren Konfigurationsdateien |
 | `--check-config` | TOML und Werte prüfen, ohne die DICOM-Dienste zu starten |
 | `--check` | Zusätzlich H.264-Codecs, Mount und lokale Ordnerrechte prüfen |
+| `--monitor` | Letzte 40 technische Meldungen und Live-Anzeige aus dem systemd-Journal |
 | `--status` | Lokale Warteschlange und Prüffälle als JSON anzeigen |
 | `--resolve ID retry` | Eine unterbrochene Übergabe nach Prüfung erneut bereitstellen |
 | `--resolve ID collected` | Eine bestätigte Übernahme abschließen und den Bildpuffer freigeben |
@@ -343,7 +385,7 @@ kienzle-gdt-dicom-gdt --bmp-to-png /pfad/bild.bmp /pfad/bild.png
 | `storage.transfer_mode muss end_exam, immediate oder mpps sein` | Unter `[storage]` genau einen [Versandmodus](#versand-und-befundtext) wählen. `immediate_text = "each"` gehört in `[gdt]`. Mit `--check-config` prüfen. |
 | `GDT-Mount fehlt` | Einhängepunkt kontrollieren. Bei lokalem Samba `mountpoint = ""` und die lokalen Ordner unter `/srv/samba/kienzleDICOM/` prüfen. |
 | Worklist leer | Auftragsdatum in der Praxiszeitzone mit der Suche am Gerät vergleichen. Um Mitternacht ggf. gestern und heute abfragen. Exportpfad, Satzart, GDT-IDs, Verfahren, Gerätefilter und `pruefen/` prüfen. |
-| MPPS abgewiesen | Das Journal zeigt Operation, DICOM-Status und Grund. Bei `0106` die gemeldete Zuordnung prüfen, bei `0112` den erfolgreichen Start, bei `0124` Absender-IP und AE-Titel. [Hinweise zum M10](docs/zimmer-m10.md#mpps-einrichten-und-testen) |
+| MPPS bestätigt, kein Abschluss | Im Monitor die Zuordnung und `end_statuses` prüfen. Bei intern `0112` fehlt die Kennung, bei `0124` weichen Absender-IP oder AE-Titel ab. [Hinweise zum M10](docs/zimmer-m10.md#mpps-einrichten-und-testen) |
 | Einzelne Aufnahmen nach End Exam fehlen | Gerätewarteschlange, Anzahl der STORE-Meldungen und `pruefen/` kontrollieren. Für weitere Untersuchungen gegebenenfalls `grace_period` verlängern. |
 | Ping erfolgreich, DICOM-Prüfung schlägt fehl | IP, TCP-Port, aufrufenden AE, Ziel-AE, `allowed_network` und Firewall vergleichen. Beide Ziele getrennt prüfen. |
 | Bild oder Loop fehlt | Gerätewarteschlange, DICOM-Format, Zuordnung und `review` prüfen. Vor einem erneuten Versand die Zielakte kontrollieren. |
@@ -377,22 +419,22 @@ Bei unklarem Ergebnis keine der beiden Aktionen ausführen. Nach der Klärung de
 
 ## Update
 
-**Von 1.2 auf 1.2.1** ist keine Änderung der TOML erforderlich. Auch ältere Konfigurationen ab 1.0 bleiben lesbar. Die Option `--force-confold` behält lokal geänderte Einstellungen wie Samba-Pfade, Netzwerk, AE-Titel und Versandmodus bei. Eine bereits abgelehnte Abschlussmeldung wird nach dem Update nicht automatisch erneut gesendet.
+**Von 1.2.1 auf 1.2.2** ist keine Änderung der TOML erforderlich. Auch ältere Konfigurationen ab 1.0 bleiben lesbar. Die Option `--force-confold` behält lokal geänderte Einstellungen wie Samba-Pfade, Netzwerk, AE-Titel und Versandmodus bei.
 
 Vor dem Update laufende Übertragungen abschließen und Konfiguration sowie lokalen Datenbestand konsistent sichern. In einer Untersuchungspause die neue Datei im Downloadordner installieren.
 
 ```sh
-sudo apt -o Dpkg::Options::="--force-confold" install ./kienzle-gdt-dicom-gdt_1.2.1-1_all.deb
+sudo apt -o Dpkg::Options::="--force-confold" install ./kienzle-gdt-dicom-gdt_1.2.2-1_all.deb
 kienzle-gdt-dicom-gdt --version
 sudo -u kienzle-gdt-dicom-gdt kienzle-gdt-dicom-gdt --check
 systemctl is-active kienzle-gdt-dicom-gdt
 ```
 
-Eigene TOML-Werte, Aufträge, wartende Pakete und die Samba-Freigabe bleiben erhalten. Einen aktiven Dienst startet das Paket neu. Ein gestoppter Dienst bleibt gestoppt. Fristen laufen während des Updates weiter. Beim ersten Start nach 1.0 erweitert der Dienst die Datenbank für MP4. Die Samba-Einrichtung muss nicht erneut ausgeführt werden.
+**Achtung beim Update** · Einen aktiven Dienst startet das Paket neu. Der Neustart schließt den offenen Auftrag und übergibt verbliebene Aufnahmen über den GDT-Ausgang. Wartende Pakete bleiben erhalten. Ein gestoppter Dienst bleibt gestoppt. Erst der nächste Start löst den Abschluss aus. Die Samba-Einrichtung muss nicht erneut ausgeführt werden.
 
 ### Bisherige Werte mit neuen Kommentaren übernehmen
 
-`--print-config` gibt die bisherigen Werte, fehlende Standardwerte und Kommentare zu allen 35 Optionen aus. Eigene Freitextkommentare bleiben in der Originaldatei. Immer in eine **neue** Datei schreiben, damit die Shell die Quelldatei nicht vor dem Lesen leert.
+`--print-config` gibt die bisherigen Werte, fehlende Standardwerte und Kommentare zu allen 36 Optionen aus. Eigene Freitextkommentare bleiben in der Originaldatei. Immer in eine **neue** Datei schreiben, damit die Shell die Quelldatei nicht vor dem Lesen leert.
 
 ```sh
 umask 077

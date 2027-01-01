@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.2.2 · Vorabversion
+
+- **Beim Dienststart** schließt der Dienst noch offene Aufträge und beendet laufende MPPS-Nachläufe. Das gilt auch beim Update und nach einem Absturz. Gespeicherte Aufnahmen werden dem regulären GDT-Ausgang einmalig zugeordnet. Leere Aufträge erzeugen keine GDT.
+- Der GDT-Eingang startet die Untersuchung. Wiederholte `IN PROGRESS`-Meldungen können weitere Kennungen für denselben Auftrag hinterlegen. Die Frist läuft ab Auftrag oder letzter neuer Aufnahme weiter.
+- Der MPPS-Dienst bestätigt N-CREATE und N-SET mit `0000`, auch wenn eine Meldung nicht zugeordnet oder verarbeitet werden kann. Details stehen im Journal. C-STORE behält seine eigenen Fehlerantworten.
+- `[mpps] end_statuses` enthält die Abschlusswerte. Standard sind `["COMPLETED", "DISCONTINUED"]`. Die vorhandene TOML bleibt gültig.
+- `sudo kienzle-gdt-dicom-gdt --monitor` zeigt die letzten 40 technischen Meldungen und danach neue Ereignisse in Praxiszeit.
+
 ## 1.2.1 · Vorabversion
 
 - Das Zimmer M10 kann bei **End Exam** einen zusätzlichen Eintrag ohne Bildkennung melden. MPPS signalisiert jetzt Start und Abschluss. Für die GDT zählen die zugeordneten C-STORE-Aufnahmen. Der Nachlauf startet nach jeder neuen Aufnahme erneut. `reference_timeout` bleibt lesbar und hat keine Wirkung mehr.

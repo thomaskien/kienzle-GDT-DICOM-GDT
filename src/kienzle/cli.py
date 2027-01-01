@@ -6,6 +6,7 @@ import logging
 import os
 import signal
 import sqlite3
+import subprocess
 import sys
 import threading
 import warnings
@@ -36,6 +37,9 @@ def main():
         "--check", action="store_true", help="TOML, Mount und Rechte auf Austauschordner prüfen"
     )
     options.add_argument(
+        "--monitor", action="store_true", help="Letzte 40 Dienstmeldungen und Live-Protokoll"
+    )
+    options.add_argument(
         "--status", action="store_true", help="Lokale Warteschlange ohne Patientenangaben"
     )
     options.add_argument(
@@ -51,6 +55,22 @@ def main():
     args = parser.parse_args()
     os.umask(0o077)
     try:
+        if args.monitor:
+            # Follow the existing service journal only. No DB, DICOM sockets or startup hook.
+            env = os.environ.copy()
+            try:
+                env["TZ"] = Config.load(args.config).practice_timezone
+            except (OSError, ValueError):
+                print("Praxiszeitzone nicht verfügbar, Anzeige in Systemzeit.", file=sys.stderr)
+            try:
+                return subprocess.call([
+                    "journalctl", "--unit=" + NAME + ".service", "--no-pager", "--follow",
+                    "--lines=40", "--output=short-iso",
+                    "--grep=^(INFO|WARNING|ERROR) (MPPS|STORE|FIND|ECHO|FEHLER|GDT|Paket|"
+                    "Neustart|Worklist|DICOM|Eingang|Ausgang|Timer|" + NAME + ") ",
+                ], env=env)
+            except KeyboardInterrupt:
+                return 0
         if args.bmp_to_png:
             convert_bmp(*args.bmp_to_png)
             return 0
@@ -97,7 +117,7 @@ def main():
             stop = threading.Event()
             for sig in (signal.SIGTERM, signal.SIGINT):
                 signal.signal(sig, lambda *_: stop.set())
-            store.expire()
+            store.finish_on_startup()
             with Services(cfg, store):
                 logging.info(
                     "%s %s · GDT %s · %s · %s:%d · %s:%d",
@@ -111,7 +131,8 @@ def main():
                     cfg.store_port,
                 )
                 if cfg.transfer_mode == "mpps":
-                    logging.info("MPPS · %s:%d", cfg.mpps_aet, cfg.mpps_port)
+                    logging.info("MPPS · %s:%d · Abschlusswerte · %s", cfg.mpps_aet, cfg.mpps_port,
+                                 ", ".join(cfg.mpps_end_statuses) or "keine")
                 run(store, stop)
         return 0
     except ValueError as exc:
