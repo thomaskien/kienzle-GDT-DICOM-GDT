@@ -13,9 +13,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 P = ROOT / "packaging"
 NAME = "kienzle-gdt-dicom-gdt"
-VERSION = "1.1.3-1"
+VERSION = "1.2-1"
 OUT = ROOT / "release"
-EPOCH = int(os.environ.get("SOURCE_DATE_EPOCH", "1798733700"))
+EPOCH = int(os.environ.get("SOURCE_DATE_EPOCH", "1798804800"))
 
 
 def dependencies(dest):
@@ -88,9 +88,10 @@ def build(stage):
         f'u {NAME} - "GDT DICOM service" /var/lib/{NAME} /usr/sbin/nologin\n',
     )
     config = f"etc/{NAME}/config.toml"
-    # Keep dpkg's original conffile byte-identical across 1.0 -> 1.1.3.
-    # Otherwise dpkg asks to replace the user's Samba paths and device AEs.
-    put(stage / config, (P / "config-1.0.toml").read_bytes())
+    template = (ROOT / "config/config.example.toml").read_bytes()
+    put(stage / config, template)
+    # --print-config must work even when Debian excludes /usr/share/doc.
+    put(lib / "kienzle/config.example.toml", template)
     for example in ("config.example.toml", "config.samba.example.toml"):
         put(doc / "examples" / example, (ROOT / "config" / example).read_bytes())
     put(

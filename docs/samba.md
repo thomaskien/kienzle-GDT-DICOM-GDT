@@ -1,4 +1,4 @@
-# Eine Samba-Freigabe für T2med und kienzle-gdt-dicom-gdt 1.1.3
+# Eine Samba-Freigabe für T2med und kienzle-gdt-dicom-gdt 1.2
 
 Der Linux-Rechner stellt die Freigabe `kienzleDICOM` bereit. T2med greift über SMB darauf zu. Der GDT-Dienst verwendet die beiden Ordner direkt auf der lokalen Festplatte. Ein CIFS-Mount entfällt.
 
@@ -15,7 +15,7 @@ Auf dem Debian- oder Ubuntu-Server mit systemd ausführen, auf dem der GDT-Diens
 Die Samba-Einrichtung ist ab 1.1 als `/usr/sbin/kienzle-dicom-samba` im Debian-Paket enthalten. Für die Erstinstallation im Verzeichnis der `.deb`-Datei ausführen. Ist Version 1.1 oder neuer bereits installiert, genügt für die erstmalige Samba-Einrichtung die zweite Zeile.
 
 ```bash
-sudo apt install ./kienzle-gdt-dicom-gdt_1.1.3-1_all.deb
+sudo apt -o Dpkg::Options::="--force-confold" install ./kienzle-gdt-dicom-gdt_1.2-1_all.deb
 sudo kienzle-dicom-samba
 ```
 
@@ -52,7 +52,7 @@ sudo -u kienzle-gdt-dicom-gdt kienzle-gdt-dicom-gdt --check
 sudoedit /etc/kienzle-gdt-dicom-gdt/config.toml
 ```
 
-Für das Zimmer M10 unter `[dicom]` die lokale Adresse des Linux-Servers als `bind_ip` und die IP des M10 mit `/32` oder sein Teilnetz als `allowed_network` setzen. Die Voreinstellung lauscht nur lokal. Der DICOM-Dienst akzeptiert hier genau ein IPv4-Netz. Diese Einstellung gilt ausschließlich für DICOM. Für Samba gibt es keine Netzliste. Worklist und Bildannahme nutzen standardmäßig `KIENZLE_WL` auf Port 11112 und `KIENZLE_STORE` auf Port 11113.
+Für das Zimmer M10 unter `[dicom]` die lokale Adresse des Linux-Servers als `bind_ip` und die IP des M10 mit `/32` oder sein Teilnetz als `allowed_network` setzen. Die Voreinstellung lauscht nur lokal. Der DICOM-Dienst akzeptiert hier genau ein IPv4-Netz. Diese Einstellung gilt ausschließlich für DICOM. Für Samba gibt es keine Netzliste. Worklist und Bildannahme nutzen standardmäßig `KIENZLE_WL` auf Port 11112 und `KIENZLE_STORE` auf Port 11113. Nur im Modus `mpps` kommt `KIENZLE_MPPS` auf Port 11114 hinzu. Siehe [MPPS am M10](zimmer-m10.md#mpps-einrichten-und-testen).
 
 ```bash
 sudo -u kienzle-gdt-dicom-gdt kienzle-gdt-dicom-gdt --check

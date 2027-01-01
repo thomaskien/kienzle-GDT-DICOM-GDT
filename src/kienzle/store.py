@@ -4,14 +4,16 @@ import logging
 import secrets
 import sqlite3
 import time
+from collections import Counter
 from contextlib import closing, contextmanager
 from datetime import datetime
 from pathlib import Path
+from threading import Lock
 from zoneinfo import ZoneInfo
 
 from pydicom.uid import generate_uid
 
-from . import gdt
+from . import gdt, mpps
 from .files import digest, publish
 
 SCHEMA = """
@@ -41,8 +43,9 @@ class Conflict(Exception):
     pass
 
 
-def matches_order(order, ds):
-    if not order or str(ds.get("PatientID", "")).strip() != order["patient_id"]:
+def matches_order(order, ds, require_id=True):
+    pid = str(ds.get("PatientID", "")).strip()
+    if not order or ((require_id or pid) and pid != order["patient_id"]):
         return False
     for key, expected in (
         ("AccessionNumber", order["accession"]),
@@ -76,6 +79,8 @@ def study_stamp(ds, received):
 class Store:
     def __init__(self, cfg, now=time.time):
         self.cfg, self.now = cfg, now
+        self._conversions = Counter()
+        self._lock = Lock()
         self.base = Path(cfg.state_directory)
         self.base.mkdir(mode=0o700, exist_ok=True, parents=True)
         self.db = self.base / "state.sqlite3"
@@ -84,7 +89,7 @@ class Store:
         if cfg.archive:
             Path(cfg.archive_directory).mkdir(mode=0o700, exist_ok=True, parents=True)
         with self.session() as db:
-            db.executescript(SCHEMA)
+            db.executescript(SCHEMA + mpps.SCHEMA)
         # 1.0 databases and new databases use the same additive, atomic migration.
         # Neither existing BLOBs nor already prepared GDT packets are rewritten.
         with self.session(True) as db:
@@ -126,6 +131,8 @@ class Store:
                           :given,:birth,:sex,:scheduled,:mode,:created)""",
                 row,
             )
+            if row["mode"] == "mpps":
+                db.execute("INSERT INTO mpps(study) VALUES (?)", (row["study"],))
         logging.info("GDT angenommen, Worklist ersetzt")
         return True
 
@@ -138,11 +145,42 @@ class Store:
         with self.session(True) as db:
             self._expire(db, self.now())
 
+    @contextmanager
+    def converting(self, study):
+        """Keep a study open during slow MP4 encoding, without blocking other studies."""
+        with self._lock:
+            self._conversions[study] += 1
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._conversions[study] -= 1
+                if not self._conversions[study]:
+                    del self._conversions[study]
+
+    def _busy(self, study):
+        with self._lock:
+            return self._conversions[study] > 0
+
+    def procedure_step(self, uid, ds, peer, create):
+        with self.session(True) as db:
+            return mpps.update(db, uid, ds, peer, create, self.now(), matches_order)
+
     def _expire(self, db, now):
+        for waiting in mpps.ready(db, self.cfg, now, self._busy):
+            self._queue(db, waiting, now)
         order = db.execute("SELECT * FROM orders WHERE closed IS NULL").fetchone()
         if not order:
             return
-        if order["last_image"] is None:
+        if order["mode"] == "mpps":
+            if self._busy(order["study"]):
+                return
+            start = db.execute(
+                "SELECT started FROM mpps WHERE study=?", (order["study"],)
+            ).fetchone()
+            last = max(order["created"], start[0] or 0, order["last_image"] or 0)
+            deadline = last + self.cfg.mpps_timeout
+        elif order["last_image"] is None:
             deadline = order["created"] + self.cfg.pending_timeout
         else:
             seconds = (
@@ -157,7 +195,10 @@ class Store:
 
     def _finish(self, db, order, now):
         db.execute("UPDATE orders SET closed=? WHERE study=?", (now, order["study"]))
-        self._queue(db, order, now)
+        if order["mode"] == "mpps":
+            db.execute("UPDATE mpps SET ended=? WHERE study=?", (now, order["study"]))
+        else:
+            self._queue(db, order, now)
 
     def _queue(self, db, order, now):
         # Split very large studies before the five-digit GDT length can overflow.
@@ -218,6 +259,15 @@ class Store:
                 publish(self.review / (fingerprint + ".dcm"), raw, reuse=True)
                 logging.warning("DICOM ohne eindeutige Zuordnung in pruefen abgelegt")
                 return "Prüfung erforderlich"
+            if order["mode"] == "mpps" and order["closed"] is not None:
+                step = db.execute("SELECT drained FROM mpps WHERE study=?", (study,)).fetchone()
+                if step["drained"]:
+                    if order["last_image"] is not None:
+                        publish(self.review / (fingerprint + ".dcm"), raw, reuse=True)
+                        logging.warning("MPPS · Nachlieferung nach GDT-Abschluss in pruefen abgelegt")
+                        return "Prüfung erforderlich"
+                    # Nothing was sent for this study yet. Start a fresh grace period.
+                    db.execute("UPDATE mpps SET drained=0,ended=? WHERE study=?", (now, study))
             if self.cfg.archive:
                 publish(Path(self.cfg.archive_directory) / (fingerprint + ".dcm"), raw, reuse=True)
             db.execute(
@@ -234,9 +284,11 @@ class Store:
                     content if loop else None,
                 ),
             )
-            if order["closed"] is None:
+            if order["closed"] is None or order["mode"] == "mpps":
                 db.execute("UPDATE orders SET last_image=? WHERE study=?", (now, study))
-            if order["closed"] is not None or order["mode"] == "immediate":
+            if order["mode"] == "immediate" or (
+                order["closed"] is not None and order["mode"] != "mpps"
+            ):
                 self._queue(db, order, now)
         if order["closed"] is not None:
             return "Nachlieferung gespeichert"
@@ -279,6 +331,9 @@ class Store:
         with self.session() as db:
             return dict(
                 active=db.execute("SELECT count(*) FROM orders WHERE closed IS NULL").fetchone()[0],
+                mpps_waiting=db.execute(
+                    "SELECT count(*) FROM mpps WHERE ended IS NOT NULL AND drained=0"
+                ).fetchone()[0],
                 buffered=db.execute(
                     "SELECT count(*) FROM images WHERE png IS NOT NULL OR mp4 IS NOT NULL"
                 ).fetchone()[0],

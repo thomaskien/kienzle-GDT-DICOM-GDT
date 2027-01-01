@@ -224,7 +224,7 @@ try:
         stopped=True
     if TOML in changes and (state/"state.sqlite3").exists():
         status=json.loads(run("/usr/bin/"+APP,"--status",stdout=sp.PIPE,**perms).stdout)
-        if status["active"] or status["buffered"] or status["packets"]:
+        if status["active"] or status["buffered"] or status["packets"] or status.get("mpps_waiting"):
             sys.exit("Offener GDT-Auftrag oder ausstehende Rückgabe. Erst abschließen lassen.")
     for path in changes:
         if path.read_bytes()!=original[path]:

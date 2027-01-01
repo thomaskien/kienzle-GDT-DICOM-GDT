@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.2 · Vorabversion
+
+- Optionaler MPPS-Dienst für den [Test am Zimmer M10](docs/zimmer-m10.md#mpps-einrichten-und-testen). `transfer_mode = "mpps"` bündelt Bilder und Loops nach Abschluss, bei neuem gültigem Auftrag oder nach 30 Minuten Inaktivität. Die bisherigen Modi und der Standard `end_exam` bleiben erhalten.
+- Der Nachlauf beträgt zehn Sekunden. Fehlende Bildreferenzen verlängern die Wartezeit auf 120 Sekunden ab Abschluss. Bei Abbruch oder nach Ablauf der Frist werden vorhandene Anlagen mit Warnung im Protokoll ausgegeben. Nachlieferungen zum fertigen Paket landen in `pruefen/`.
+- Die neue Paketkonfiguration erklärt alle 35 Optionen. `--print-config` ergänzt die eigenen Werte um Standardwerte und Kommentare. Beim [direkten Update von 1.1.2](README.md#update) die lokale Konfiguration behalten.
+- Die MP4-Kompatibilität aus 1.1.3 ist enthalten. Ein Test der neuen MPPS-Funktion am realen Gerät steht noch aus.
+
 ## 1.1.3
 
 - Der MP4-Export wählt das Profil H.264 Baseline direkt über PyAV, wenn die Bibliothek diese Einstellung anbietet. Damit lassen sich Cine-Loops auch mit PyAV 14.2 und FFmpeg-Konfigurationen speichern, die den bisherigen Profilnamen ablehnen. Ältere PyAV-Versionen verwenden weiterhin die bisherige Einstellung.

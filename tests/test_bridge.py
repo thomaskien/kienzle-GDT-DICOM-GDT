@@ -80,9 +80,9 @@ def image(item, color=True):
     return ds
 
 
-def ports():
+def ports(count=2):
     with ExitStack() as stack:
-        socks = [stack.enter_context(socket.socket()) for _ in range(2)]
+        socks = [stack.enter_context(socket.socket()) for _ in range(count)]
         for sock in socks:
             sock.bind(("127.0.0.1", 0))
         return [s.getsockname()[1] for s in socks]

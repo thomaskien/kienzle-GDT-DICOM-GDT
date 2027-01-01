@@ -22,10 +22,13 @@ from .store import Store
 
 
 def main():
-    parser = argparse.ArgumentParser(prog=NAME, description="GDT 2.1 ↔ DICOM Worklist und Storage")
+    parser = argparse.ArgumentParser(prog=NAME, description="GDT 2.1 ↔ DICOM Worklist, Storage und MPPS")
     parser.add_argument("--version", action="version", version=NAME + " " + VERSION)
     parser.add_argument("--config", type=Path, default=Path("/etc") / NAME / "config.toml")
     options = parser.add_mutually_exclusive_group()
+    options.add_argument(
+        "--print-config", action="store_true", help="Alle wirksamen TOML-Werte mit Kommentaren ausgeben"
+    )
     options.add_argument(
         "--check-config", action="store_true", help="TOML validieren, keine Verbindungen"
     )
@@ -52,6 +55,9 @@ def main():
             convert_bmp(*args.bmp_to_png)
             return 0
         cfg = Config.load(args.config)
+        if args.print_config:
+            print(cfg.commented(), end="")
+            return 0
         if args.check_config or args.check:
             if args.check:
                 check_codec()
@@ -66,6 +72,7 @@ def main():
                 cfg.transfer_mode,
                 cfg.worklist_aet,
                 cfg.store_aet,
+                *([f"{cfg.mpps_aet}:{cfg.mpps_port}"] if cfg.transfer_mode == "mpps" else []),
                 *(["PNG + MP4"] if args.check else []),
             )
             return 0
@@ -103,6 +110,8 @@ def main():
                     cfg.store_aet,
                     cfg.store_port,
                 )
+                if cfg.transfer_mode == "mpps":
+                    logging.info("MPPS · %s:%d", cfg.mpps_aet, cfg.mpps_port)
                 run(store, stop)
         return 0
     except ValueError as exc:

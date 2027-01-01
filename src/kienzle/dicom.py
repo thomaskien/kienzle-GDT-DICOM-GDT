@@ -1,4 +1,4 @@
-"""DICOM SCPs for one station. Worklist, Storage and Verification."""
+"""DICOM SCPs for one station. Worklist, Storage, MPPS and Verification."""
 
 import fnmatch
 import logging
@@ -21,6 +21,7 @@ from .cine import cine_mp4
 from .images import single_frame
 from .store import Conflict
 
+MPPS = sop.ModalityPerformedProcedureStep
 MWL = sop.ModalityWorklistInformationFind
 US = sop.UltrasoundImageStorage
 US_MULTI = sop.UltrasoundMultiFrameImageStorage
@@ -222,16 +223,17 @@ class Services:
             if size > limit * 1024**2:
                 self.info("FEHLER", "Bild überschreitet das Größenlimit")
                 return 0xA700
-            try:
-                if loop:
-                    content = cine_mp4(ds, syntax, self.cfg.cine_fps)
-                else:
-                    content = single_frame(ds, syntax)
-            except Exception as error:
-                kind = "Cine-Loop als MP4" if loop else "Einzelbild als PNG"
-                self.info("FEHLER", kind + " nicht konvertierbar · " + type(error).__name__)
-                return 0xC210
-            msg = self.store.receive(ds, event.encoded_dataset(), content)
+            with self.store.converting(str(ds.StudyInstanceUID)):
+                try:
+                    if loop:
+                        content = cine_mp4(ds, syntax, self.cfg.cine_fps)
+                    else:
+                        content = single_frame(ds, syntax)
+                except Exception as error:
+                    kind = "Cine-Loop als MP4" if loop else "Einzelbild als PNG"
+                    self.info("FEHLER", kind + " nicht konvertierbar · " + type(error).__name__)
+                    return 0xC210
+                msg = self.store.receive(ds, event.encoded_dataset(), content)
             self.info("STORE", msg)
             return 0x0000
         except Conflict:
@@ -244,6 +246,30 @@ class Services:
             self.info("FEHLER", "Bild abgewiesen · " + type(error).__name__)
             return 0xC210
 
+    def procedure_step(self, event):
+        try:
+            create = event.event == evt.EVT_N_CREATE
+            request = event.request
+            cls = request.AffectedSOPClassUID if create else request.RequestedSOPClassUID
+            if cls != MPPS or event.context.abstract_syntax != MPPS:
+                return 0x0118, None
+            uid = request.AffectedSOPInstanceUID if create else request.RequestedSOPInstanceUID
+            ds = event.attribute_list if create else event.modification_list
+            sender = event.assoc.requestor
+            peer = f"{sender.address}/{sender.ae_title}"
+            status = self.store.procedure_step(uid, ds, peer, create)
+            if status:
+                self.info("FEHLER", f"MPPS abgewiesen · Status {status:04X}")
+            else:
+                self.info("MPPS", str(ds.get("PerformedProcedureStepStatus", "Aktualisierung")))
+            return status, None
+        except (OSError, sqlite3.Error):
+            self.info("FEHLER", "MPPS · Speicher und Datenbank prüfen")
+            return 0x0110, None
+        except Exception as error:
+            self.info("FEHLER", "MPPS ungültig · " + type(error).__name__)
+            return 0x0106, None
+
     def start(self):
         c = self.cfg
 
@@ -251,10 +277,13 @@ class Services:
             def verify_request(self, request, client_address):
                 return c.accepts(client_address[0])
 
-        for title, port, find in (
-            (c.worklist_aet, c.worklist_port, True),
-            (c.store_aet, c.store_port, False),
-        ):
+        endpoints = [
+            (c.worklist_aet, c.worklist_port, "worklist"),
+            (c.store_aet, c.store_port, "storage"),
+        ]
+        if c.transfer_mode == "mpps":
+            endpoints.append((c.mpps_aet, c.mpps_port, "mpps"))
+        for title, port, kind in endpoints:
             ae = AE(ae_title=title)
             ae.require_called_aet = True
             ae.require_calling_aet = [c.device_ae] if c.device_ae else []
@@ -262,7 +291,13 @@ class Services:
             ae.acse_timeout, ae.dimse_timeout, ae.network_timeout = 10, 120, 120
             ae.add_supported_context(sop.Verification)
             handlers = [(evt.EVT_C_ECHO, self.echo)]
-            if find:
+            if kind == "mpps":
+                ae.add_supported_context(MPPS)
+                handlers.extend([
+                    (evt.EVT_N_CREATE, self.procedure_step),
+                    (evt.EVT_N_SET, self.procedure_step),
+                ])
+            elif kind == "worklist":
                 ae.add_supported_context(MWL)
                 handlers.append((evt.EVT_C_FIND, self.find))
             else:

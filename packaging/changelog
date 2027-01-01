@@ -1,3 +1,11 @@
+kienzle-gdt-dicom-gdt (1.2-1) unstable; urgency=medium
+
+  * Add optional DICOM MPPS with persistent study grouping and timed fallback.
+  * Wait for referenced images and in-progress conversions before GDT output.
+  * Document all options and add --print-config for existing installations.
+
+ -- Dr. Thomas Kienzle <tk@mampf.net>  Fri, 01 Jan 2027 12:00:00 +0000
+
 kienzle-gdt-dicom-gdt (1.1.3-1) unstable; urgency=medium
 
   * Select H.264 Baseline through the PyAV codec context when supported.

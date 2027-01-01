@@ -1,3 +1,4 @@
+import json
 import os
 import re
 from dataclasses import dataclass, fields
@@ -9,6 +10,21 @@ try:
     import tomllib
 except ImportError:
     import tomli as tomllib
+
+
+KEYS = {
+    "worklist.ae_title": "worklist_aet",
+    "worklist.port": "worklist_port",
+    "storage.ae_title": "store_aet",
+    "storage.port": "store_port",
+    "mpps.ae_title": "mpps_aet",
+    "mpps.port": "mpps_port",
+    "mpps.timeout": "mpps_timeout",
+    "mpps.grace_period": "mpps_grace",
+    "mpps.reference_timeout": "mpps_reference_timeout",
+    "archive.enabled": "archive",
+    "archive.directory": "archive_directory",
+}
 
 
 @dataclass(frozen=True)
@@ -39,6 +55,11 @@ class Config:
     end_exam_timeout: int = 120
     immediate_timeout: int = 900
     pending_timeout: int = 1800
+    mpps_aet: str = "KIENZLE_MPPS"
+    mpps_port: int = 11114
+    mpps_timeout: int = 1800
+    mpps_grace: int = 10
+    mpps_reference_timeout: int = 120
     archive: bool = False
     archive_directory: str = "/var/lib/kienzle-gdt-dicom-gdt/archive"
     state_directory: str = "/var/lib/kienzle-gdt-dicom-gdt"
@@ -54,16 +75,9 @@ class Config:
             "dicom": "bind_ip allowed_network device_ae max_file_mib max_cine_mib cine_fps",
             "worklist": "ae_title port",
             "storage": "ae_title port transfer_mode end_exam_timeout immediate_timeout pending_timeout",
+            "mpps": "ae_title port timeout grace_period reference_timeout",
             "archive": "enabled directory",
             "service": "state_directory log_level",
-        }
-        mapping = {
-            "worklist.ae_title": "worklist_aet",
-            "worklist.port": "worklist_port",
-            "storage.ae_title": "store_aet",
-            "storage.port": "store_port",
-            "archive.enabled": "archive",
-            "archive.directory": "archive_directory",
         }
         opts = {}
         for group, values in data.items():
@@ -72,8 +86,26 @@ class Config:
             for key, value in values.items():
                 if key not in groups[group].split():
                     raise ValueError(f"Unbekannter Schlüssel {group}.{key}")
-                opts[mapping.get(f"{group}.{key}", key)] = value
+                opts[KEYS.get(f"{group}.{key}", key)] = value
         return cls(**opts)
+
+    def commented(self):
+        """Expand effective settings into the shipped template, without modifying a file."""
+        template = Path(__file__).with_name("config.example.toml")
+        if not template.is_file():
+            template = Path(__file__).resolve().parents[2] / "config/config.example.toml"
+        lines = []
+        section = ""
+        for line in template.read_text(encoding="utf-8").splitlines():
+            if line.startswith("["):
+                section = line[1:-1]
+            elif line and not line.startswith("#"):
+                key = line.split("=", 1)[0].strip()
+                value = getattr(self, KEYS.get(f"{section}.{key}", key))
+                encoded = json.dumps(value, ensure_ascii=False).replace("\x7f", "\\u007f")
+                line = f"{key} = {encoded}"
+            lines.append(line)
+        return "\n".join(lines) + "\n"
 
     def __post_init__(self):
         for f in fields(self):
@@ -87,23 +119,29 @@ class Config:
             ZoneInfo(self.practice_timezone)
         except (ValueError, ZoneInfoNotFoundError):
             raise ValueError("gdt.practice_timezone oder tzdata prüfen") from None
-        if self.transfer_mode not in ("end_exam", "immediate"):
-            raise ValueError("storage.transfer_mode muss end_exam oder immediate sein")
+        if self.transfer_mode not in ("end_exam", "immediate", "mpps"):
+            raise ValueError("storage.transfer_mode muss end_exam, immediate oder mpps sein")
         if self.log_level not in ("INFO", "WARNING", "ERROR"):
             raise ValueError("Ungültiges log_level")
         if not (1 <= self.max_file_mib <= 128 and 1 <= self.poll_interval <= 60):
             raise ValueError("max_file_mib (1–128) und poll_interval (1–60) prüfen")
         if not (1 <= self.max_cine_mib <= 512 and 1 <= self.cine_fps <= 240):
             raise ValueError("max_cine_mib (1–512) und cine_fps (1–240) prüfen")
-        if min(self.end_exam_timeout, self.immediate_timeout, self.pending_timeout) < 1:
+        timeouts = (
+            self.end_exam_timeout, self.immediate_timeout, self.pending_timeout,
+            self.mpps_timeout, self.mpps_grace, self.mpps_reference_timeout,
+        )
+        if min(timeouts) < 1:
             raise ValueError("Timeouts müssen positiv sein")
+        if self.mpps_reference_timeout < self.mpps_grace:
+            raise ValueError("mpps.reference_timeout muss mindestens grace_period betragen")
         IPv4Address(self.bind_ip)
         IPv4Network(self.allowed_network)
-        if self.store_port == self.worklist_port or not all(
-            1024 <= p <= 65535 for p in (self.store_port, self.worklist_port)
-        ):
-            raise ValueError("Zwei verschiedene Ports im Bereich 1024–65535 verwenden")
-        for ae in [self.store_aet, self.worklist_aet] + (
+        ports = [self.store_port, self.worklist_port, self.mpps_port]
+        active = ports if self.transfer_mode == "mpps" else ports[:2]
+        if len(set(active)) != len(active) or not all(1024 <= p <= 65535 for p in ports):
+            raise ValueError("Verschiedene Ports im Bereich 1024–65535 verwenden")
+        for ae in [self.store_aet, self.worklist_aet, self.mpps_aet] + (
             [self.device_ae] if self.device_ae else []
         ):
             if not re.fullmatch(r"[A-Za-z0-9._ -]{1,16}", ae) or ae != ae.strip():

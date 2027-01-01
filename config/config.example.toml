@@ -1,66 +1,116 @@
-# kienzle-gdt-dicom-gdt 1.1.3 – Änderungen werden beim Dienstneustart geladen.
-# Linux-Pfade auf einem bereits eingerichteten SMB-Mount, aus Sicht des Dienstes.
+# kienzle-gdt-dicom-gdt 1.2
+# Nach jeder Änderung mit --check-config prüfen und den Dienst neu starten.
+# Jeder Schlüssel darf pro Abschnitt genau einmal vorkommen. Zeiten in ganzen Sekunden.
+# Pfade aus Sicht des Linux-Dienstes immer absolut, ohne ".." und getrennt vom Archiv.
+
 [gdt]
-mountpoint = "/mnt/gdt"             # "" ausschließlich für lokale Verzeichnisse
-input_directory = "/mnt/gdt/export" # T2med schreibt hier
-output_directory = "/mnt/gdt/import" # T2med holt hier ab
+# Einhängepunkt des Dateiservers. Bei fehlendem Mount pausiert der Dateiaustausch.
+# Für lokale Ordner, auch bei Samba auf diesem Server, "" eintragen.
+mountpoint = "/mnt/gdt"
+# Hier legt T2med den Auftrag ab. Bei einem Mount muss der Ordner darunter liegen.
+input_directory = "/mnt/gdt/export"
+# Aus diesem Ordner holt T2med die Ergebnisdatei und ihre PNG- und MP4-Anlagen.
+output_directory = "/mnt/gdt/import"
+# Auftragsdatei laut T2med-Geräteprofil. Nur Dateiname, kein Verzeichnis.
 input_filename = "sonoexpo.gdt"
+# Ergebnisdatei für GDT 6310. Anderer Name als für den Eingang, auch ohne Beachtung der Großschreibung.
+# Beide Namen erlauben 1–91 ASCII-Buchstaben, Ziffern, _ und - sowie Punkte ab Zeichen 2.
 output_filename = "sonoimpo.gdt"
 
-# GDT-Feld 8000 (Satzart der EINGEHENDEN Datei). Genau eine Zahl ohne Anführungszeichen.
-# 6302 = neue Untersuchung anfordern (Standard für den Neuaufruf)
-# 6311 = gespeicherte Untersuchung wieder aufrufen. In diesem Modus dient
-#        der Wiederaufruf bewusst als Auslöser für einen neuen Worklist-Eintrag.
-#        Es wird kein Viewer geöffnet und kein alter Befund geändert.
-# Andere Satzarten, auch 6301 (reine Stammdaten), ändern die Worklist nicht.
-# Die AUSGABE ist immer 6310 (Untersuchungsergebnis mit PNG- und/oder MP4-Anlagen).
+# GDT-Feld 8000 des Eingangs. Genau eine Zahl wählen.
+# 6302 fordert eine neue Untersuchung an (Standard).
+# 6311 nutzt den Wiederaufruf als neuen Worklist-Auftrag, ohne alte Befunde zu ändern.
+# Andere Satzarten, auch 6301, führen zu keinem Auftrag und keinem Untersuchungsende.
 satzart = 6302
-
-# Bei transfer_mode = "immediate" werden Bilder und Loops pro Untersuchung
-# in Empfangsreihenfolge nummeriert, z. B. Sonografie 30.12.2026 17:04 Uhr Bild 1.
-# Der Titel bleibt bei "first" und "each" gleich. Die Option steuert den Befundtext.
-# "first"   = Text nur mit der ersten Aufnahme einer Untersuchung (Standard)
-# "each"    = denselben Text bei jeder Aufnahme senden, falls das PVS ihn benötigt
-# "classic" = bisherige ausführliche GDT-Ausgabe aus Version 1.1
+# Nur im Modus "immediate". Befundtext in 6220 und Titel in 6304.
+# "first" sendet den Text zur ersten Aufnahme, "each" zu jeder Aufnahme.
+# Beide nummerieren Bilder und Loops fortlaufend. "classic" nutzt das Format aus 1.1.
 immediate_text = "first"
-# Start im Text = Annahme des GDT-Auftrags in dieser Zeitzone, inkl. Sommerzeit.
-# Beispiel "Sonografie 30.12.2026 17:04 Uhr automatischer Bildimport"
-# Felder 6200 und 6201 verwenden weiterhin das DICOM-Studiendatum und die Studienzeit.
+# IANA-Zeitzone für die Annahmezeit im Sofortversand, etwa "Europe/Berlin" oder "UTC".
+# Für die Felder 6200 und 6201 gilt weiterhin die DICOM-Studienzeit.
 practice_timezone = "Europe/Berlin"
-
-device_id = "DS_ID"                 # GDT-Gerätekennung
-practice_id = "T2MED_PX"            # GDT-Kennung der Praxissoftware
-procedure = "SONO00"                # Feld 8402
-poll_interval = 1                   # Sekunden, Datei muss bei zwei Prüfungen stabil sein
+# Gerätekennung im eingehenden Feld 8315. 1–8 ASCII-Buchstaben, Ziffern, _ oder -.
+device_id = "DS_ID"
+# Praxissoftware im eingehenden Feld 8316. Dieselben Zeichen, 1–8 Stellen.
+practice_id = "T2MED_PX"
+# Verfahren in Feld 8402. Dieselben Zeichen, 1–6 Stellen.
+procedure = "SONO00"
+# Intervall für Eingang, Ausgang und Fristen (1–60 s). Zwei gleiche Prüfungen
+# bestätigen eine stabile Eingangsdatei. Kurze Intervalle verkürzen die Reaktionszeit.
+poll_interval = 1
 
 [dicom]
-# Sicherer Start auf Loopback. Für das M10 die lokale Server-IP und die
-# Geräte-IP oder das zugelassene Teilnetz eintragen, z. B. "192.168.50.0/24".
+# IPv4-Adresse dieses Servers für alle DICOM-Dienste. 127.0.0.1 erlaubt nur lokale Tests.
+# Für das Ultraschallgerät die erreichbare Serveradresse im Gerätenetz eintragen.
 bind_ip = "127.0.0.1"
+# Zugelassene IPv4-Quelle mit Netzmaske. Möglichst nur das Gerät zulassen,
+# z. B. "192.168.50.20/32". Beispiel für ein ganzes Teilnetz ist "192.168.50.0/24".
 allowed_network = "127.0.0.1/32"
-device_ae = ""                      # leer = aufrufender AE-Titel aus dem erlaubten Netz
-max_file_mib = 32                   # MiB pro Einzelbild, Prüfung nach Netzwerkempfang
-max_cine_mib = 256                  # MiB je Ultraschall-Loop (1–512), Prüfung nach Empfang
-cine_fps = 25                       # nur bei fehlender Zeitangabe, Bilder/s (1–240)
+# Lokaler AE-Titel des M10. "" akzeptiert jeden aufrufenden AE im erlaubten Netz.
+# Für alle AE-Titel gelten 1–16 ASCII-Buchstaben, Ziffern, Punkt, _ oder - und
+# innenliegende Leerzeichen. Groß- und Kleinschreibung am Gerät übernehmen.
+device_ae = ""
+# Höchstgröße je Einzelbild nach Empfang im Arbeitsspeicher (1–128 MiB).
+max_file_mib = 32
+# Höchstgröße je Cine-Loop nach Empfang im Arbeitsspeicher (1–512 MiB).
+max_cine_mib = 256
+# Ersatz für fehlende DICOM-Zeitangaben im MP4, 1–240 Bilder pro Sekunde.
+cine_fps = 25
 
 [worklist]
+# Ziel-AE für die Patientenabfrage am Gerät (C-FIND und C-ECHO).
 ae_title = "KIENZLE_WL"
+# TCP-Port der Worklist. Alle aktiven Dienste benötigen verschiedene Ports von 1024 bis 65535.
 port = 11112
 
 [storage]
+# Ziel-AE für Bilder und Cine-Loops am Gerät (C-STORE und C-ECHO).
 ae_title = "KIENZLE_STORE"
+# TCP-Port für Bildempfang (1024–65535).
 port = 11113
-# end_exam sammelt Bilder und Loops. immediate liefert je Bild oder Loop eine GDT.
+# "end_exam" bündelt nach einer Sendepause, ohne MPPS (Standard).
+# "immediate" gibt jede Aufnahme einzeln zurück. Siehe immediate_text in [gdt].
+# "mpps" sammelt bis zur Abschlussmeldung des Geräts, zum nächsten gültigen
+# GDT-Auftrag oder zum Timeout. Dafür am M10 auch das Ziel aus [mpps] einrichten.
+# Ein neuer gültiger Auftrag löst in allen Modi den bisherigen ab, auch bei gleicher Person.
 transfer_mode = "end_exam"
-# Alle Zeiten in Sekunden. Nur ein neues, zugeordnetes Bild oder Video erneuert die Frist.
+# Nur "end_exam". Sekunden ab der letzten neuen Aufnahme bis zur gemeinsamen GDT (> 0).
 end_exam_timeout = 120
+# Nur "immediate". Sekunden ab der letzten neuen Aufnahme bis zum Leeren der Worklist (> 0).
 immediate_timeout = 900
-pending_timeout = 1800              # ohne Bild, ab Auftragsannahme
+# Nur "end_exam" und "immediate". Sekunden ab Auftrag ohne erste Aufnahme (> 0).
+pending_timeout = 1800
+
+[mpps]
+# Nur bei transfer_mode = "mpps" aktiv. Ziel-AE am Gerät mit dem Storage-Ziel
+# verknüpfen. N-CREATE startet den Schritt, N-SET meldet COMPLETED oder DISCONTINUED.
+ae_title = "KIENZLE_MPPS"
+# Eigener TCP-Port für MPPS und C-ECHO (1024–65535).
+port = 11114
+# Ende nach so vielen Sekunden ohne neue Aufnahme (> 0, 1800 = 30 Minuten).
+# Die Frist beginnt mit Auftrag, MPPS-Start oder letzter neuer Aufnahme, je nachdem,
+# was zuletzt geschah. Duplikate und Worklist-Abfragen verlängern sie nicht.
+timeout = 1800
+# Nachlauf ab Ende und erneut ab jeder neuen Aufnahme (> 0). Anschließend gehen
+# Bilder und Loops gebündelt ans PVS, auch bei DISCONTINUED mit Warnung im Protokoll.
+# Spätere Aufnahmen nach fertigem Paket landen zur Prüfung unter pruefen/.
+grace_period = 10
+# Fehlen in MPPS angekündigte Bilder, ab Abschluss so lange warten (mindestens
+# grace_period). Danach vorhandene Aufnahmen mit Warnung übergeben. Der Nachlauf
+# nach dem letzten Eingang gilt weiter. Ohne Aufnahmen entsteht keine leere GDT.
+reference_timeout = 120
 
 [archive]
-enabled = false                     # dauerhaftes zusätzliches DICOM-Archiv
+# true speichert zusätzlich die DICOM-Originale dauerhaft. false deaktiviert diese Kopie.
+# Platzbedarf und Löschfristen bei aktiviertem Archiv selbst überwachen.
+enabled = false
+# Geschützter, für das Dienstkonto beschreibbarer Archivordner außerhalb des GDT-Austauschs.
 directory = "/var/lib/kienzle-gdt-dicom-gdt/archive"
 
 [service]
-state_directory = "/var/lib/kienzle-gdt-dicom-gdt" # immer lokal, kein SMB
-log_level = "INFO"                  # INFO, WARNING oder ERROR
+# Lokaler Ordner für Datenbank, Warteschlange, Sperrdatei und Prüffälle.
+# Außerhalb der Freigabe belassen. Ein leerer neuer Pfad beginnt mit neuem Datenbestand.
+state_directory = "/var/lib/kienzle-gdt-dicom-gdt"
+# Detailgrad im Journal. "INFO" zeigt auch den Ablauf, "WARNING" Warnungen und
+# Fehler, "ERROR" nur Fehler. Für den MPPS-Test "INFO" verwenden.
+log_level = "INFO"

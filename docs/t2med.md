@@ -45,6 +45,14 @@ Für einen dauerhaften Betrieb den Netzwerk-Mount über die vorhandene Systemver
 4. In T2med **Anhänge übernehmen** aktivieren. Bei fehlender Zuordnung auch **Externe Aufträge** prüfen. In der Testakte Stammdaten, Datum und Uhrzeit kontrollieren. Alle PNGs öffnen und die MP4 vollständig abspielen. Die Anzeige eines einzelnen Vorschaubilds bestätigt die Videowiedergabe noch nicht. Bei `immediate` explizit testen, ob die Station mehrere Antworten für denselben Messauftrag verarbeitet. Vor dem Löschen von PNG- und MP4-Dateien prüfen, ob T2med die Anlagen kopiert oder noch auf die Dateien verweist.
 5. Erst nach bestätigter Übernahme der Testbilder weitere Fälle prüfen. Das Entfernen der GDT durch T2med ist nur eine beobachtete Abholung.
 
+## Gebündelte Rückgabe mit MPPS
+
+Das T2med-Geräteprofil kann unverändert bleiben. Für den [Test mit dem M10](zimmer-m10.md#mpps-einrichten-und-testen) in der Testakte einen Auftrag anlegen und zwei Bilder sowie einen Loop aufnehmen. Bis zum Abschluss sollte in der Akte kein Einzelimport erscheinen.
+
+Nach Abschluss und Nachlauf soll **eine GDT 6310 mit drei Anlagen** eintreffen. Das Feld `6220` enthält den gemeinsamen Befundtext. Jede Anlage hat einen eigenen Satz der Felder `6302` bis `6305`. Beide Bilder und die ganze MP4 öffnen. T2med kann die Anlagen getrennt darstellen. Die Anzahl der Vorschaubilder sagt nichts über die Anzahl der GDT-Dateien aus. Zur Kontrolle im Dienstprotokoll nach einer Paketnummer mit `publishing`, `waiting` und `collected` suchen.
+
+Auch bei Abbruch oder nach Ablauf der Wartezeit für fehlende Bilder werden die vorhandenen Anlagen übergeben. Warnungen im Dienstprotokoll, die Gerätewarteschlange und den Ordner `pruefen/` kontrollieren.
+
 ## Sofortversand ab 1.1.2 prüfen
 
 1. Einen neuen Testauftrag anlegen und zwei Einzelbilder sowie einen Loop senden. In der Testakte alle drei Anlagen öffnen. Auch beim zweiten und dritten Import die Zuordnung prüfen.
