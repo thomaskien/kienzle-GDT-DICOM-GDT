@@ -1,4 +1,4 @@
-# kienzle-gdt-dicom-gdt 1.2
+# kienzle-gdt-dicom-gdt 1.2.1
 # Nach jeder Änderung mit --check-config prüfen und den Dienst neu starten.
 # Jeder Schlüssel darf pro Abschnitt genau einmal vorkommen. Zeiten in ganzen Sekunden.
 # Pfade aus Sicht des Linux-Dienstes immer absolut, ohne ".." und getrennt vom Archiv.
@@ -26,7 +26,7 @@ satzart = 6302
 # "first" sendet den Text zur ersten Aufnahme, "each" zu jeder Aufnahme.
 # Beide nummerieren Bilder und Loops fortlaufend. "classic" nutzt das Format aus 1.1.
 immediate_text = "first"
-# IANA-Zeitzone für die Annahmezeit im Sofortversand, etwa "Europe/Berlin" oder "UTC".
+# IANA-Zeitzone für Worklist und Annahmezeit im Sofortversand, z. B. "Europe/Berlin".
 # Für die Felder 6200 und 6201 gilt weiterhin die DICOM-Studienzeit.
 practice_timezone = "Europe/Berlin"
 # Gerätekennung im eingehenden Feld 8315. 1–8 ASCII-Buchstaben, Ziffern, _ oder -.
@@ -95,9 +95,8 @@ timeout = 1800
 # Bilder und Loops gebündelt ans PVS, auch bei DISCONTINUED mit Warnung im Protokoll.
 # Spätere Aufnahmen nach fertigem Paket landen zur Prüfung unter pruefen/.
 grace_period = 10
-# Fehlen in MPPS angekündigte Bilder, ab Abschluss so lange warten (mindestens
-# grace_period). Danach vorhandene Aufnahmen mit Warnung übergeben. Der Nachlauf
-# nach dem letzten Eingang gilt weiter. Ohne Aufnahmen entsteht keine leere GDT.
+# Nur für die Kompatibilität mit 1.2. Seit 1.2.1 ohne Wirkung. Maßgeblich sind
+# die per C-STORE empfangenen Aufnahmen. Bei langsamer Übertragung grace_period erhöhen.
 reference_timeout = 120
 
 [archive]

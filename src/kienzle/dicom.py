@@ -17,6 +17,7 @@ from pynetdicom import AE, evt
 from pynetdicom import sop_class as sop
 from pynetdicom.transport import ThreadedAssociationServer
 
+from . import mpps
 from .cine import cine_mp4
 from .images import single_frame
 from .store import Conflict
@@ -247,28 +248,31 @@ class Services:
             return 0xC210
 
     def procedure_step(self, event):
+        create = event.event == evt.EVT_N_CREATE
+        operation = "N-CREATE" if create else "N-SET"
+        phase = "Befehlsdaten"
         try:
-            create = event.event == evt.EVT_N_CREATE
             request = event.request
             cls = request.AffectedSOPClassUID if create else request.RequestedSOPClassUID
             if cls != MPPS or event.context.abstract_syntax != MPPS:
-                return 0x0118, None
+                return mpps.reject(create, 0x0118, "SOP-Klasse passt nicht zu MPPS"), None
             uid = request.AffectedSOPInstanceUID if create else request.RequestedSOPInstanceUID
+            phase = "AttributeList" if create else "ModificationList"
             ds = event.attribute_list if create else event.modification_list
             sender = event.assoc.requestor
             peer = f"{sender.address}/{sender.ae_title}"
+            phase = "Auftragsprüfung"
             status = self.store.procedure_step(uid, ds, peer, create)
-            if status:
-                self.info("FEHLER", f"MPPS abgewiesen · Status {status:04X}")
-            else:
-                self.info("MPPS", str(ds.get("PerformedProcedureStepStatus", "Aktualisierung")))
+            if not status:
+                state = str(ds.get("PerformedProcedureStepStatus", "")).strip()
+                self.info("MPPS", f"{state or 'Aktualisierung'} · {operation}")
             return status, None
-        except (OSError, sqlite3.Error):
-            self.info("FEHLER", "MPPS · Speicher und Datenbank prüfen")
-            return 0x0110, None
+        except (OSError, sqlite3.Error) as error:
+            reason = "Speicher oder Datenbank prüfen · " + type(error).__name__
+            return mpps.reject(create, 0x0110, reason), None
         except Exception as error:
-            self.info("FEHLER", "MPPS ungültig · " + type(error).__name__)
-            return 0x0106, None
+            reason = phase + " · " + type(error).__name__
+            return mpps.reject(create, 0x0106, reason), None
 
     def start(self):
         c = self.cfg

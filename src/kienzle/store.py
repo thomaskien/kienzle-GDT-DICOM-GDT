@@ -108,6 +108,9 @@ class Store:
                     db.execute("BEGIN IMMEDIATE")
                 yield db
 
+    def _scheduled(self, timestamp):
+        return datetime.fromtimestamp(timestamp, ZoneInfo(self.cfg.practice_timezone)).isoformat()
+
     def accept(self, token, patient):
         with self.session(True) as db:
             if db.execute("SELECT 1 FROM orders WHERE token=?", (token,)).fetchone():
@@ -123,7 +126,7 @@ class Store:
                 accession="US" + secrets.token_hex(6).upper(),
                 created=now,
                 mode=self.cfg.transfer_mode,
-                scheduled=datetime.fromtimestamp(now).isoformat(),
+                scheduled=self._scheduled(now),
             )
             db.execute(
                 """INSERT INTO orders(study,accession,token,patient_id,family,given,birth,sex,
@@ -139,7 +142,12 @@ class Store:
     def active(self):
         self.expire()
         with self.session() as db:
-            return [dict(row) for row in db.execute("SELECT * FROM orders WHERE closed IS NULL")]
+            # 1.2 stored a server-local wall clock. Recompute from the original
+            # instant so an open order also has the correct date after upgrading.
+            return [
+                dict(row, scheduled=self._scheduled(row["created"]))
+                for row in db.execute("SELECT * FROM orders WHERE closed IS NULL")
+            ]
 
     def expire(self):
         with self.session(True) as db:

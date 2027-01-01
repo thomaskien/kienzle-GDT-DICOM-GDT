@@ -1,4 +1,4 @@
-.TH KIENZLE-GDT-DICOM-GDT 1 "2027-01-01" "1.2" "User Commands"
+.TH KIENZLE-GDT-DICOM-GDT 1 "2027-01-02" "1.2.1" "User Commands"
 .SH NAME
 kienzle\-gdt\-dicom\-gdt \- exchange GDT orders and DICOM ultrasound images
 .SH SYNOPSIS
@@ -11,7 +11,10 @@ Run a single-entry DICOM worklist and an ultrasound storage service.
 Read GDT orders from a local or mounted directory and return GDT 6310 files with PNG and MP4 attachments.
 Set transfer_mode to mpps in the storage section to enable the MPPS server on TCP port 11114.
 A terminal step, a new order or inactivity initiates grouped delivery after a grace period.
-Missing references and discontinued steps generate warnings and still deliver the available images.
+Worklist dates use the configured practice time zone.
+Only accepted C-STORE images are included. MPPS image references and the legacy
+reference_timeout setting are ignored. Increase grace_period for slow transfers.
+A discontinued step triggers a warning and delivers the available images.
 Without options the process stays in the foreground until SIGINT or SIGTERM.
 .SH OPTIONS
 .TP

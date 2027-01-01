@@ -1,4 +1,4 @@
-# Eine Samba-Freigabe für T2med und kienzle-gdt-dicom-gdt 1.2
+# Eine Samba-Freigabe für T2med und kienzle-gdt-dicom-gdt 1.2.1
 
 Der Linux-Rechner stellt die Freigabe `kienzleDICOM` bereit. T2med greift über SMB darauf zu. Der GDT-Dienst verwendet die beiden Ordner direkt auf der lokalen Festplatte. Ein CIFS-Mount entfällt.
 
@@ -15,7 +15,7 @@ Auf dem Debian- oder Ubuntu-Server mit systemd ausführen, auf dem der GDT-Diens
 Die Samba-Einrichtung ist ab 1.1 als `/usr/sbin/kienzle-dicom-samba` im Debian-Paket enthalten. Für die Erstinstallation im Verzeichnis der `.deb`-Datei ausführen. Ist Version 1.1 oder neuer bereits installiert, genügt für die erstmalige Samba-Einrichtung die zweite Zeile.
 
 ```bash
-sudo apt -o Dpkg::Options::="--force-confold" install ./kienzle-gdt-dicom-gdt_1.2-1_all.deb
+sudo apt -o Dpkg::Options::="--force-confold" install ./kienzle-gdt-dicom-gdt_1.2.1-1_all.deb
 sudo kienzle-dicom-samba
 ```
 

@@ -3,6 +3,7 @@
 import socket
 from contextlib import contextmanager
 from dataclasses import replace
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from pydicom.dataset import Dataset
@@ -11,7 +12,7 @@ from pynetdicom import AE
 from pynetdicom.sop_class import Verification
 
 from kienzle.config import Config
-from kienzle.dicom import MPPS, Services
+from kienzle.dicom import MPPS, MWL, Services
 from test_bridge import Case, ROOT, connection, image, ports, request
 from test_cine import read_clip, sequence
 
@@ -83,6 +84,86 @@ class ProcedureStep(Case):
         self.store.expire()
         self.out.poll()
 
+    def test_m10_empty_image_reference_one_series_three_stills(self):
+        with self.servers():
+            item = self.put()
+            stills = [image(item) for _ in range(3)]
+            for img in stills:
+                img.SeriesInstanceUID = stills[0].SeriesInstanceUID
+            ds = finish(*stills)
+            series = ds.PerformedSeriesSequence[0]
+            series.ReferencedImageSequence = [Dataset()] + [
+                s.ReferencedImageSequence[0] for s in ds.PerformedSeriesSequence
+            ]
+            ds.PerformedSeriesSequence = [series]
+            with mpps_connection(self.cfg) as assoc, connection(self.cfg) as storage:
+                self.assertEqual(assoc.send_n_create(start(item), MPPS, self.uid)[0].Status, 0)
+                for img in stills:
+                    self.assertEqual(storage.send_c_store(img).Status, 0)
+                self.assertEqual(assoc.send_n_set(ds, MPPS, self.uid)[0].Status, 0)
+                self.assertFalse(self.store.active())
+                self.tick(9)
+                self.assertFalse(self.output.exists())
+                self.assertEqual(assoc.send_n_set(ds, MPPS, self.uid)[0].Status, 0)
+                self.tick(1)
+                self.verify_packet("00123", 3)
+                self.collected()
+                self.tick(1800)
+                self.assertIsNone(self.store.head())
+
+    def test_no_wait_for_missing_images_even_in_final_message(self):
+        item = self.put()
+        self.begin(item)
+        self.send(image(item))
+        other = image(item)
+        self.end(other)
+        self.tick(10)
+        self.verify_packet("00123", 1)
+        self.collected()
+        self.send(other)
+        self.assertEqual(self.store.status()["review"], 1)
+
+    def test_rejection_reports_operation_and_reason_without_dicom_values(self):
+        item = self.put()
+        self.begin(item)
+        ds = finish()
+        ds.PatientID = "OTHER_ID"
+        with patch("kienzle.mpps.logging.warning") as report:
+            self.assertEqual(self.store.procedure_step(self.uid, ds, PEER, False), 0x0106)
+        fmt, *values = report.call_args.args
+        line = fmt % tuple(values)
+        for expected in ("N-SET", "0106", "Auftragsangaben"):
+            self.assertIn(expected, line)
+        for secret in ("OTHER_ID", self.uid, item.PatientID, str(item.PatientName), PEER):
+            self.assertNotIn(secret, line)
+        self.assertTrue(self.store.active())
+
+    def test_worklist_midnight_practice_date_and_legacy_order(self):
+        self.clock = datetime(2027, 1, 1, 23, 5, tzinfo=timezone.utc).timestamp()
+        self.restart(practice_timezone="Europe/Berlin")
+        step = self.put().ScheduledProcedureStepSequence[0]
+        self.assertEqual((step.ScheduledProcedureStepStartDate, step.ScheduledProcedureStepStartTime),
+                         ("20270102", "000500"))
+        with self.store.session(True) as db:
+            db.execute("UPDATE orders SET scheduled='2027-01-01T23:05:00'")
+        with self.servers(), connection(self.cfg, wl=True) as assoc:
+            query, step = Dataset(), Dataset()
+            step.Modality = "US"
+            query.ScheduledProcedureStepSequence = [step]
+            for day, expected in (("20270101", 0), ("20270102", 1)):
+                step.ScheduledProcedureStepStartDate = day + "-" + day
+                statuses = [st.Status for st, _ in assoc.send_c_find(query, MWL)]
+                self.assertEqual(statuses, [0xFF00] * expected + [0])
+
+    def test_worklist_summer_time_and_non_default_zone(self):
+        self.clock = datetime(2027, 6, 30, 22, 30, tzinfo=timezone.utc).timestamp()
+        for zone, date, clock in (("Europe/Berlin", "20270701", "003000"),
+                                  ("America/New_York", "20270630", "183000")):
+            self.restart(practice_timezone=zone)
+            step = self.put().ScheduledProcedureStepSequence[0]
+            self.assertEqual((step.ScheduledProcedureStepStartDate, step.ScheduledProcedureStepStartTime),
+                             (date, clock))
+
     def test_network_mixed_bundle_after_end_and_restart(self):
         with self.servers(device_ae="M10"):
             item = self.put()
@@ -96,7 +177,7 @@ class ProcedureStep(Case):
                 self.assertEqual(response.Status, 0)
                 self.assertFalse(self.store.active())
                 self.assertEqual(self.store.status()["mpps_waiting"], 1)
-        self.tick(20)
+        self.tick(6)
         self.assertIsNone(self.store.head())
         with self.servers():
             with connection(self.cfg) as storage:
@@ -147,13 +228,13 @@ class ProcedureStep(Case):
         self.tick(10)
         self.verify_packet("00123", 1)
 
-    def test_last_reference_before_deadline_gets_full_grace(self):
+    def test_late_image_inside_grace_gets_full_grace(self):
         item = self.put()
         self.begin(item)
         late = image(item)
         self.send(image(item))
         self.end(late)
-        self.tick(119)
+        self.tick(9)
         self.send(late)
         self.tick(9)
         self.assertIsNone(self.store.head())
@@ -243,14 +324,10 @@ class ProcedureStep(Case):
         self.assertTrue(self.store.active())
         self.restart()
         self.end()
-        self.tick(119)
+        self.tick(9)
         self.assertFalse(self.output.exists())
         self.end()
-        with patch("kienzle.mpps.logging.warning") as warning:
-            self.tick(1)
-            warning.assert_called_once()
-            self.assertIn("fehlen", warning.call_args.args[0])
-            self.assertEqual(warning.call_args.args[1], 1)
+        self.tick(1)
         self.verify_packet("00123", 1)
         self.collected()
         self.send(missing)
@@ -316,7 +393,9 @@ class ProcedureStep(Case):
         cfg = Config.load(f)
         self.assertEqual((cfg.mpps_aet, cfg.mpps_port, cfg.mpps_timeout, cfg.mpps_grace,
                           cfg.mpps_reference_timeout), ("MPPS_TEST", 11555, 100, 5, 60))
-        for args in ({"mpps_timeout": 0}, {"mpps_grace": 0}, {"mpps_reference_timeout": 4},
+        # Legacy reference_timeout is accepted, but no longer constrains the grace period.
+        self.assertEqual(replace(cfg, mpps_grace=180).mpps_grace, 180)
+        for args in ({"mpps_timeout": 0}, {"mpps_grace": 0},
                      {"mpps_port": cfg.store_port}, {"mpps_port": cfg.worklist_port},
                      {"mpps_port": 0}, {"mpps_aet": "x"*17}, {"mpps_grace": True}):
             with self.assertRaises(ValueError):

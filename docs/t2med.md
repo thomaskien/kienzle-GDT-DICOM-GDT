@@ -51,7 +51,7 @@ Das T2med-Geräteprofil kann unverändert bleiben. Für den [Test mit dem M10](z
 
 Nach Abschluss und Nachlauf soll **eine GDT 6310 mit drei Anlagen** eintreffen. Das Feld `6220` enthält den gemeinsamen Befundtext. Jede Anlage hat einen eigenen Satz der Felder `6302` bis `6305`. Beide Bilder und die ganze MP4 öffnen. T2med kann die Anlagen getrennt darstellen. Die Anzahl der Vorschaubilder sagt nichts über die Anzahl der GDT-Dateien aus. Zur Kontrolle im Dienstprotokoll nach einer Paketnummer mit `publishing`, `waiting` und `collected` suchen.
 
-Auch bei Abbruch oder nach Ablauf der Wartezeit für fehlende Bilder werden die vorhandenen Anlagen übergeben. Warnungen im Dienstprotokoll, die Gerätewarteschlange und den Ordner `pruefen/` kontrollieren.
+Auch bei Abbruch werden die vorhandenen Anlagen nach dem Nachlauf übergeben. Seit 1.2.1 wartet der Dienst nicht auf weitere in MPPS erwähnte Aufnahmen. Warnungen im Dienstprotokoll, die Gerätewarteschlange und den Ordner `pruefen/` kontrollieren.
 
 ## Sofortversand ab 1.1.2 prüfen
 

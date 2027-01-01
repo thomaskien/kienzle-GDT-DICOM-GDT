@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.2.1 · Vorabversion
+
+- Das Zimmer M10 kann bei **End Exam** einen zusätzlichen Eintrag ohne Bildkennung melden. MPPS signalisiert jetzt Start und Abschluss. Für die GDT zählen die zugeordneten C-STORE-Aufnahmen. Der Nachlauf startet nach jeder neuen Aufnahme erneut. `reference_timeout` bleibt lesbar und hat keine Wirkung mehr.
+- Worklist-Datum und Uhrzeit richten sich nach `gdt.practice_timezone`, auch bei einem noch offenen Auftrag aus 1.2.
+- Bei abgelehnten MPPS-Meldungen nennt das Protokoll N-CREATE oder N-SET, den DICOM-Status und den Grund. Patientenangaben, Kennungen und Absenderadressen bleiben aus den Meldungen heraus.
+- [Update von 1.2](README.md#update) mit der bestehenden TOML. Bei langsamen Übertragungen `mpps.grace_period` anpassen. Nachlieferungen zu fertigen Paketen in `pruefen/` kontrollieren.
+
 ## 1.2 · Vorabversion
 
 - Optionaler MPPS-Dienst für den [Test am Zimmer M10](docs/zimmer-m10.md#mpps-einrichten-und-testen). `transfer_mode = "mpps"` bündelt Bilder und Loops nach Abschluss, bei neuem gültigem Auftrag oder nach 30 Minuten Inaktivität. Die bisherigen Modi und der Standard `end_exam` bleiben erhalten.

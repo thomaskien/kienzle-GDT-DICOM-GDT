@@ -1,3 +1,11 @@
+kienzle-gdt-dicom-gdt (1.2.1-1) unstable; urgency=medium
+
+  * Treat MPPS as a procedure signal and group images by accepted C-STORE.
+  * Report MPPS operation, status and reason without disclosing DICOM values.
+  * Calculate worklist dates and times in the configured practice time zone.
+
+ -- Dr. Thomas Kienzle <tk@mampf.net>  Sat, 02 Jan 2027 00:10:00 +0100
+
 kienzle-gdt-dicom-gdt (1.2-1) unstable; urgency=medium
 
   * Add optional DICOM MPPS with persistent study grouping and timed fallback.
