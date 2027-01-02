@@ -1,7 +1,7 @@
 # kienzle-gdt-dicom-gdt
 
 **GDT 2.1 ↔ DICOM für die Sonografie unter Debian und Ubuntu**  
-Vorabversion 1.2.3 · [Änderungen](CHANGELOG.md) · [Geräteprofil](GDTGeraet_Sono_Konfiguration.json) · [Windows-Platzhalter](dummy.bat)
+[Version 1.2.3](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.2.3) · [Änderungen](CHANGELOG.md) · [Geräteprofil](GDTGeraet_Sono_Konfiguration.json) · [Windows-Platzhalter](dummy.bat)
 
 [Downloads](#downloads) · [MPPS am M10](#mpps-am-m10) · [Praxisbeispiel](#praxisbeispiel-für-t2med) · [Installation](#installation) · [Konfiguration](#konfiguration) · [Fehlersuche](#fehlersuche) · [Update](#update) · [Paket bauen](#aus-dem-quellcode-bauen)
 
@@ -19,16 +19,28 @@ Der Dienst läuft unter systemd. Er benötigt weder einen FHIR-Zugang noch eine 
 
 ## Downloads
 
+**[Version 1.2.3](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.2.3)** unterstützt die sofortige Rückgabe bei **End Exam** und die automatische Nachlieferung verspäteter Bilder und Loops.
+
+| Download | Verwendung |
+| --- | --- |
+| [Debian-Paket 1.2.3-1](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2.3/kienzle-gdt-dicom-gdt_1.2.3-1_all.deb) | [Neuinstallation](#installation) oder [direktes Update](#update) von 1.1.2 bis 1.2.2 unter Debian oder Ubuntu |
+| [T2med-Profil und Platzhalter](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2.3/T2med-Sono-Windows.zip) | Einrichtung unter Windows. Ein vorhandenes Profil kann unverändert bleiben. |
+| [SHA256SUMS](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2.3/SHA256SUMS) | Prüfsummen für das Debian-Paket, das Windows-Archiv und die Lizenz |
+
+<details>
+<summary>Frühere Versionen und Vorabversionen</summary>
+
 | Version | Einsatz | Debian und Ubuntu | Windows |
 | --- | --- | --- | --- |
-| [1.1.2](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.1.2) | Am Zimmer M10 erprobte Version | [Originalpaket](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.1.2/kienzle-gdt-dicom-gdt_1.1.2-1_all.deb) | [T2med-Profil und Platzhalter](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.1.2/T2med-Sono-Windows.zip) |
-| [1.1.3](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.1.3) | Vorabversion mit verbessertem MP4-Export, Praxistest am M10 steht aus | [Testpaket](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.1.3/kienzle-gdt-dicom-gdt_1.1.3-1_all.deb) | [T2med-Profil und Platzhalter](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.1.3/T2med-Sono-Windows.zip) |
-| [1.2](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.2) | Vorabversion mit MPPS und verbessertem MP4-Export für den M10-Praxistest | [Testpaket](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2/kienzle-gdt-dicom-gdt_1.2-1_all.deb) | [T2med-Profil und Platzhalter](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2/T2med-Sono-Windows.zip) |
-| [1.2.1](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.2.1) | Vorabversion mit Korrekturen für End Exam und Worklist-Datum | [Testpaket](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2.1/kienzle-gdt-dicom-gdt_1.2.1-1_all.deb) | [T2med-Profil und Platzhalter](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2.1/T2med-Sono-Windows.zip) |
 | [1.2.2](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.2.2) | Vorabversion mit Live-Monitor, Neustartversand und konfigurierbarem MPPS-Abschluss | [Testpaket](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2.2/kienzle-gdt-dicom-gdt_1.2.2-1_all.deb) | [T2med-Profil und Platzhalter](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2.2/T2med-Sono-Windows.zip) |
-| [1.2.3](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.2.3) | Vorabversion mit sofortiger MPPS-Rückgabe und automatischer Nachlieferung | [Testpaket](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2.3/kienzle-gdt-dicom-gdt_1.2.3-1_all.deb) | [T2med-Profil und Platzhalter](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2.3/T2med-Sono-Windows.zip) |
+| [1.2.1](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.2.1) | Vorabversion mit Korrekturen für End Exam und Worklist-Datum | [Testpaket](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2.1/kienzle-gdt-dicom-gdt_1.2.1-1_all.deb) | [T2med-Profil und Platzhalter](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2.1/T2med-Sono-Windows.zip) |
+| [1.2](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.2) | Vorabversion mit MPPS und verbessertem MP4-Export für den M10-Praxistest | [Testpaket](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2/kienzle-gdt-dicom-gdt_1.2-1_all.deb) | [T2med-Profil und Platzhalter](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.2/T2med-Sono-Windows.zip) |
+| [1.1.3](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.1.3) | Vorabversion mit verbessertem MP4-Export, Praxistest am M10 steht aus | [Testpaket](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.1.3/kienzle-gdt-dicom-gdt_1.1.3-1_all.deb) | [T2med-Profil und Platzhalter](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.1.3/T2med-Sono-Windows.zip) |
+| [1.1.2](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.1.2) | Am Zimmer M10 erprobte Version | [Originalpaket](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.1.2/kienzle-gdt-dicom-gdt_1.1.2-1_all.deb) | [T2med-Profil und Platzhalter](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/download/v1.1.2/T2med-Sono-Windows.zip) |
 
-Die folgenden Befehle verwenden **1.2.3**. Das [direkte Update von 1.1.2 bis 1.2.2](#update) ist möglich. Für das bewährte Paket gilt die [Anleitung zu 1.1.2](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/blob/v1.1.2/README.md). Die Windows-Dateien bleiben unverändert.
+[Anleitung zu 1.1.2](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/blob/v1.1.2/README.md)
+
+</details>
 
 ## Kompatible Ultraschallgeräte
 
@@ -36,16 +48,16 @@ Die folgenden Befehle verwenden **1.2.3**. Das [direkte Update von 1.1.2 bis 1.2
 | --- | --- | --- | --- | --- |
 | Zimmer MedizinSysteme | [M10 (SonoSys Pro)](docs/zimmer-m10.md) | C-FIND | DICOM → PNG | Ultrasound Multi-frame → MP4 |
 
-Das Zimmer M10 ist das Referenzgerät. Mit Version 1.1.2 wurden am M10 die Worklist, der Empfang von Einzelbildern und Loops sowie die GDT-Rückgabe erprobt. Am jeweiligen Arbeitsplatz sind die Zuordnung in T2med und die vollständige Videowiedergabe zu prüfen. Hinweise zu weiteren Geräten sind [willkommen](#rückmeldungen).
+Das Zimmer M10 ist das Referenzgerät. Version 1.2.3 wurde mit dem M10 und T2med in der Praxis erprobt. Am jeweiligen Arbeitsplatz sind die Zuordnung in T2med und die vollständige Videowiedergabe zu prüfen. Hinweise zu weiteren Geräten sind [willkommen](#rückmeldungen).
 
 ## MPPS am M10
 
-**Mit End Exam eine Untersuchung gemeinsam zurückgeben.** Das M10 kann jede Aufnahme beim Speichern senden. Der Dienst sammelt sie bis zum Abschluss. Der Abschluss mit dem M10 funktionierte im Praxistest mit 1.2.2. Die Nachlieferung ab 1.2.3 wurde bisher mit einem simulierten Gerät geprüft.
+**Mit End Exam eine Untersuchung gemeinsam zurückgeben.** Das M10 kann jede Aufnahme beim Speichern senden. Der Dienst sammelt sie bis zum Abschluss. Mit `grace_period = 0` stellt der Dienst die gespeicherten Aufnahmen direkt bei **End Exam** bereit. Später eintreffende Aufnahmen gehören weiter zur ursprünglichen Untersuchung.
 
 1. Beim [Update](#update) die eigene Konfiguration behalten. Unter `[storage]` genau die Zeile `transfer_mode = "mpps"` setzen. Die bisherigen Werte für Worklist, Storage, Netz und GDT beibehalten. Der Abschnitt `[mpps]` ist bei Verwendung der Standardwerte optional.
 2. Mit `kienzle-gdt-dicom-gdt --check-config` prüfen und den Dienst neu starten. Die Ausgabe muss `mpps` und `KIENZLE_MPPS:11114` enthalten, sofern die Standardwerte gelten.
 3. Am M10 zusätzlich das [MPPS-Ziel einrichten](docs/zimmer-m10.md#mpps-einrichten-und-testen) und dem Storage-Ziel zuordnen. TCP 11114 vom M10 zum Server zulassen. Das T2med-Profil bleibt gleich.
-4. Über die Worklist eine neue Testuntersuchung beginnen, zwei Bilder und einen Loop speichern. Am M10 die Untersuchung abschließen. Nach dem Nachlauf in der [Testakte alle drei Anlagen kontrollieren](docs/t2med.md#gebündelte-rückgabe-mit-mpps).
+4. Über die Worklist eine neue Testuntersuchung beginnen, zwei Bilder und einen Loop speichern. Am M10 die Untersuchung abschließen. In der [Testakte alle drei Anlagen kontrollieren](docs/t2med.md#gebündelte-rückgabe-mit-mpps). Anschließend die [Nachlieferung mit einer weiteren Aufnahme prüfen](docs/t2med.md#nachlieferung-ab-123-prüfen).
 
 ### Was löst die Rückgabe aus?
 

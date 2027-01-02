@@ -1,6 +1,6 @@
 # Änderungen
 
-## 1.2.3 · Vorabversion
+## [1.2.3](https://github.com/thomaskien/kienzle-GDT-DICOM-GDT/releases/tag/v1.2.3)
 
 - `[mpps] grace_period = 0` löst die Rückgabe beim Abschluss ohne Nachlauf aus. Der Ausgang wird sofort benachrichtigt. Der Standard wechselt von `10` auf `0`. Explizite Werte in der TOML bleiben erhalten.
 - **Nachlieferung im MPPS-Modus** · Jede neue, eindeutig zugeordnete Aufnahme nach dem ersten Paket geht sofort als eigene GDT 6310 in den Ausgang. Die Worklist bleibt unverändert. Ist der Ausgang belegt, wartet die Nachlieferung auf die Abholung des vorherigen Pakets.
