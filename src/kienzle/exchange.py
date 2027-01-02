@@ -4,6 +4,7 @@ import logging
 import re
 import secrets
 import stat
+import time
 
 from . import gdt
 from .files import digest, move_new, present, publish, read, sync_dir
@@ -62,16 +63,16 @@ class Output:
         self.store, self.cfg = store, store.cfg
         self.missing = None
 
-    def poll(self):
+    def poll(self, *, ready_only=False):
         try:
-            self._poll()
+            self._poll(ready_only)
         except Exception:
             self.missing = None
             raise
 
-    def _poll(self):
+    def _poll(self, ready_only):
         head = self.store.head()
-        if not head:
+        if not head or (ready_only and head["state"] != "ready"):
             return
         folder = self.cfg.exchange(False)
         path = folder / self.cfg.output_filename
@@ -119,15 +120,22 @@ class Output:
 def run(store, stop):
     incoming, outgoing = Intake(store), Output(store)
     problems = {}
+    next_poll = 0
+    regular = (
+        ("Timer", store.expire),
+        ("Eingang", incoming.poll),
+        ("Ausgang", outgoing.poll),
+    )
+    # A DICOM event can publish a ready packet immediately. It must not
+    # shorten either of the two-poll checks for file stability and pickup.
+    expedite = (("Ausgang", lambda: outgoing.poll(ready_only=True)),)
     while not stop.is_set():
-        for label, func in (
-            ("Timer", store.expire),
-            ("Eingang", incoming.poll),
-            ("Ausgang", outgoing.poll),
-        ):
+        store.output_ready.clear()
+        due = time.monotonic() >= next_poll
+        for label, func in regular if due else expedite:
             try:
                 func()
-                if problems.pop(label, None):
+                if due and problems.pop(label, None):
                     logging.info("%s wieder bereit", label)
             except OSError as exc:
                 # Do not log paths, names, order IDs or DICOM tags.
@@ -139,4 +147,7 @@ def run(store, stop):
                 if problems.get(label) != reason:
                     logging.error("%s · %s", label, reason)
                     problems[label] = reason
-        stop.wait(store.cfg.poll_interval)
+        if due:
+            next_poll = time.monotonic() + store.cfg.poll_interval
+        if not stop.is_set():
+            store.output_ready.wait(max(0, next_poll - time.monotonic()))

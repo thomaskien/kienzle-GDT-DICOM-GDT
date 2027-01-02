@@ -53,6 +53,12 @@ Nach Abschluss und Nachlauf soll **eine GDT 6310 mit drei Anlagen** eintreffen. 
 
 Auch bei Abbruch werden die vorhandenen Anlagen nach dem Nachlauf übergeben. Seit 1.2.1 wartet der Dienst nicht auf weitere in MPPS erwähnte Aufnahmen. Warnungen im Dienstprotokoll, die Gerätewarteschlange und den Ordner `pruefen/` kontrollieren.
 
+### Nachlieferung ab 1.2.3 prüfen
+
+Nach der ersten GDT mit drei Anlagen eine vierte, noch nicht übertragene Aufnahme derselben Studie senden. In der Testakte muss eine weitere GDT mit dem Text `Nachlieferung` in `6220` und genau einer neuen Anlage ankommen. Bei einem Bild endet der Titel in `6304` auf `Bild 4`, bei einem Loop auf `Loop 4`. Der Anlagenindex `6302` beginnt in der neuen GDT bei `000001`. Die Felder `6200` und `6201` behalten Datum und Uhrzeit der ersten GDT. Die ersten drei Anlagen dürfen kein zweites Mal erscheinen.
+
+Auch nach einem Wechsel der Worklist die Zuordnung in beiden Testakten prüfen. T2med muss mehrere Rückgaben für dieselbe Untersuchung verarbeiten können. Solange die erste GDT im Importordner liegt, wartet die Nachlieferung im Dienst.
+
 ## Sofortversand ab 1.1.2 prüfen
 
 1. Einen neuen Testauftrag anlegen und zwei Einzelbilder sowie einen Loop senden. In der Testakte alle drei Anlagen öffnen. Auch beim zweiten und dritten Import die Zuordnung prüfen.

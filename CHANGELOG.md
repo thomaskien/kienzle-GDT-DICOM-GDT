@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.2.3 · Vorabversion
+
+- `[mpps] grace_period = 0` löst die Rückgabe beim Abschluss ohne Nachlauf aus. Der Ausgang wird sofort benachrichtigt. Der Standard wechselt von `10` auf `0`. Explizite Werte in der TOML bleiben erhalten.
+- **Nachlieferung im MPPS-Modus** · Jede neue, eindeutig zugeordnete Aufnahme nach dem ersten Paket geht sofort als eigene GDT 6310 in den Ausgang. Die Worklist bleibt unverändert. Ist der Ausgang belegt, wartet die Nachlieferung auf die Abholung des vorherigen Pakets.
+- Die Nachlieferung trägt die Untersuchungszeit des ersten Pakets und zählt Bilder und Loops fortlaufend weiter. Identische Wiederholungen bleiben auch nach einem Neustart ohne weitere Ausgabe.
+- Bei unklarer Zuordnung bleibt die Aufnahme in `pruefen/`. Dort schon vor dem Update abgelegte Dateien werden nicht automatisch importiert.
+
 ## 1.2.2 · Vorabversion
 
 - **Beim Dienststart** schließt der Dienst noch offene Aufträge und beendet laufende MPPS-Nachläufe. Das gilt auch beim Update und nach einem Absturz. Gespeicherte Aufnahmen werden dem regulären GDT-Ausgang einmalig zugeordnet. Leere Aufträge erzeugen keine GDT.

@@ -96,7 +96,7 @@ def encode(fields):
     return b"".join(rows)
 
 
-def result(cfg, pid, stamp, filenames, *, first_number=None, started=None):
+def result(cfg, pid, stamp, filenames, *, first_number=None, started=None, supplement=False):
     """GDT 6310 for stills and cine loops. Timestamps are local to the examination."""
     date = stamp.strftime("%d%m%Y")
     label = stamp.strftime("%d.%m.%Y")
@@ -116,8 +116,8 @@ def result(cfg, pid, stamp, filenames, *, first_number=None, started=None):
         ("6200", date),
         ("6201", clock),
     ]
-    # The header uses the order's worklist start in practice time. Keep
-    # the original DICOM study date and time in fields 6200 and 6201.
+    # Compact immediate titles use the worklist start. MPPS supplements
+    # keep the first packet's study timestamp in both fields and titles.
     if first_number is None:
         count = "1 Bild" if n == 1 else f"{n} Bilder"
         if any(name.endswith(".mp4") for name in filenames):
@@ -125,7 +125,9 @@ def result(cfg, pid, stamp, filenames, *, first_number=None, started=None):
         fields.append(("6220", f"Sonographie vom {label} - {count}"))
     else:
         prefix = f"Sonografie {started:%d.%m.%Y %H:%M} Uhr"
-        if first_number == 1 or cfg.immediate_text == "each":
+        if supplement:
+            fields.append(("6220", f"{prefix} - Nachlieferung"))
+        elif first_number == 1 or cfg.immediate_text == "each":
             fields.append(("6220", f"{prefix} automatischer Bildimport"))
     for i, name in enumerate(filenames, 1):
         if not re.fullmatch(r"[0-9_]+\.(?:png|mp4)", name):
@@ -143,7 +145,7 @@ def result(cfg, pid, stamp, filenames, *, first_number=None, started=None):
             ("6304", title),
             ("6305", name),
         ]
-    if first_number is None:
+    if first_number is None or supplement:
         fields += [
             ("8410", cfg.procedure),
             ("8411", "Sonographie"),

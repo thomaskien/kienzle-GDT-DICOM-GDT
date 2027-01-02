@@ -1,6 +1,7 @@
 """Synthetic MPPS, C-STORE and GDT scenarios, including real loopback associations."""
 
 import socket
+import threading
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -13,6 +14,8 @@ from pynetdicom.sop_class import Verification
 
 from kienzle.config import Config
 from kienzle.dicom import MPPS, MWL, Services
+from kienzle.exchange import Output, run
+from kienzle.store import Conflict
 from test_bridge import Case, ROOT, connection, image, ports, request
 from test_cine import read_clip, sequence
 
@@ -64,7 +67,8 @@ def mpps_connection(cfg, calling="M10", called=None):
 class ProcedureStep(Case):
     def setUp(self):
         super().setUp()
-        self.restart(transfer_mode="mpps")
+        # Also cover existing 1.2.x installations with an explicit 10 s grace.
+        self.restart(transfer_mode="mpps", mpps_grace=10)
         self.uid = generate_uid(prefix=None)
 
     def servers(self, **args):
@@ -83,6 +87,87 @@ class ProcedureStep(Case):
         self.clock += seconds
         self.store.expire()
         self.out.poll()
+
+    def test_zero_grace_wakes_output_without_extra_intake_or_pickup_polls(self):
+        self.restart(mpps_grace=0, poll_interval=60)
+        item = self.put()
+        self.begin(item)
+        self.send(image(item))
+        stop, polled = threading.Event(), threading.Event()
+        original_poll = Output.poll
+
+        def watch(output, **kwargs):
+            original_poll(output, **kwargs)
+            polled.set()
+
+        with patch.object(Output, "poll", watch):
+            thread = threading.Thread(target=run, args=(self.store, stop))
+            thread.start()
+            try:
+                self.assertTrue(polled.wait(3))
+                polled.clear()
+                self.input.write_bytes(request("456"))
+                with self.store.converting(str(item.StudyInstanceUID)):
+                    self.end()
+                    self.assertTrue(polled.wait(3))
+                    self.verify_packet("00123", 1)
+                    self.assertFalse(self.store.active())
+                    self.output.unlink()
+                    for _ in range(2):
+                        polled.clear()
+                        self.send(image(item))
+                        self.assertTrue(polled.wait(3))
+                self.assertTrue(self.input.exists())
+                self.assertEqual(self.store.head()["state"], "waiting")
+                self.assertEqual(len(self.store.status()["packets"]), 3)
+                self.assertEqual(self.store.status()["mpps_waiting"], 0)
+            finally:
+                stop.set()
+                self.store.output_ready.set()
+                thread.join(3)
+            self.assertFalse(thread.is_alive())
+
+    def test_zero_grace_no_images_at_end_first_packet_then_supplement(self):
+        self.restart(mpps_grace=0)
+        item = self.put()
+        self.begin(item)
+        self.end()
+        self.assertIsNone(self.store.head())
+        self.assertEqual(self.store.status()["mpps_waiting"], 0)
+        self.send(image(item))
+        self.out.poll()
+        self.verify_packet("00123", 1)
+        self.assertNotIn(b"Nachlieferung", self.output.read_bytes())
+        self.collected()
+        self.send(image(item))
+        self.out.poll()
+        self.verify_packet("00123", 1)
+        self.assertIn(b"Nachlieferung", self.output.read_bytes())
+
+    def test_zero_grace_next_order_and_timeout_have_no_extra_poll(self):
+        self.restart(mpps_grace=0, mpps_timeout=60)
+        self.send(image(self.put()))
+        new = self.put("456")
+        self.out.poll()
+        self.verify_packet("00123", 1)
+        self.collected()
+        self.send(image(new))
+        self.tick(60)
+        self.verify_packet("456", 1)
+        self.assertFalse(self.store.active())
+
+    def test_zero_grace_packaging_failure_does_not_lose_completion(self):
+        self.restart(mpps_grace=0)
+        item = self.put()
+        self.begin(item)
+        self.send(image(item))
+        with patch("kienzle.gdt.result", side_effect=ValueError("test")):
+            with self.assertRaises(ValueError):
+                self.end()
+        self.assertEqual(self.store.status()["active"], 0)
+        self.assertEqual(self.store.status()["mpps_waiting"], 1)
+        self.tick(1)
+        self.verify_packet("00123", 1)
 
     def test_m10_empty_image_reference_one_series_three_stills(self):
         with self.servers():
@@ -120,8 +205,97 @@ class ProcedureStep(Case):
         self.tick(10)
         self.verify_packet("00123", 1)
         self.collected()
-        self.send(other)
-        self.assertEqual(self.store.status()["review"], 1)
+        self.assertIn("Nachlieferung", self.send(other))
+        self.out.poll()
+        self.verify_packet("00123", 1)
+        self.assertIn(b"6304Sonografie 01.04.2026 09:12 Uhr Bild 2", self.output.read_bytes())
+        self.assertEqual(self.store.status()["review"], 0)
+
+    def test_supplements_wait_behind_first_packet_and_keep_original_study(self):
+        self.restart(mpps_grace=2)
+        old = self.put()
+        self.begin(old)
+        self.send(image(old))
+        self.send(image(old))
+        self.end()
+        self.tick(1)
+        self.assertIsNone(self.store.head())
+        self.tick(1)
+        names = self.verify_packet("00123", 2)
+        original = self.output.read_bytes()
+        new = self.put("456")
+        self.send(image(new))
+        for _ in range(2):
+            late = image(old)
+            del late.StudyTime
+            self.send(late)
+            self.assertIn("Duplikat", self.send(late))
+        self.end()
+        self.tick(1)
+        self.assertEqual(self.output.read_bytes(), original)
+        self.assertEqual(len(self.store.status()["packets"]), 3)
+        for number in (3, 4):
+            self.collected()
+            self.out.poll()
+            names += self.verify_packet("00123", 1)
+            data = self.output.read_bytes()
+            self.assertIn(b"6220Sonografie 01.04.2026 09:12 Uhr - Nachlieferung", data)
+            self.assertIn(f"6304Sonografie 01.04.2026 09:12 Uhr Bild {number}".encode(), data)
+            self.assertIn(b"6302000001", data)
+        self.assertEqual(len(set(names)), 4)
+        self.collected()
+        self.assertIsNone(self.store.head())
+        self.assertEqual(self.store.active()[0]["study"], new.StudyInstanceUID)
+        self.assertEqual(self.store.status()["buffered"], 1)
+
+    def test_supplement_after_patient_repeat_and_conflicting_metadata(self):
+        old = self.put()
+        self.send(image(old))
+        new = self.put()
+        self.send(image(new))
+        self.tick(10)
+        self.collected()
+        for attr, value in (("PatientID", "999"), ("AccessionNumber", new.AccessionNumber),
+                            ("StudyInstanceUID", generate_uid())):
+            wrong = image(old)
+            setattr(wrong, attr, value)
+            self.assertEqual(self.send(wrong), "Prüfung erforderlich")
+        self.assertEqual(self.store.status()["review"], 3)
+        self.assertIsNone(self.store.head())
+        late = image(old)
+        self.send(late)
+        late.PixelData = bytes(len(late.PixelData))
+        with self.assertRaises(Conflict):
+            self.send(late)
+        self.out.poll()
+        self.verify_packet("00123", 1)
+        self.assertIn(b"Nachlieferung", self.output.read_bytes())
+        self.collected()
+        self.assertIsNone(self.store.head())
+        self.assertEqual(self.store.active()[0]["study"], new.StudyInstanceUID)
+        self.assertEqual(self.store.status()["buffered"], 1)
+
+    def test_network_late_cine_after_discontinued_and_collection(self):
+        with self.servers(), connection(self.cfg) as storage:
+            item = self.put()
+            self.begin(item)
+            self.assertEqual(storage.send_c_store(image(item)).Status, 0)
+            self.end(status="DISCONTINUED")
+            self.tick(10)
+            self.collected()
+            loop = sequence(item)
+            for _ in range(2):
+                self.assertEqual(storage.send_c_store(loop).Status, 0)
+            self.out.poll()
+            data = self.output.read_bytes()
+            self.assertIn(b"Nachlieferung", data)
+            self.assertNotIn(b"6303PNG", data)
+            self.assertEqual(data.count(b"6303MP4"), 1)
+            self.assertIn(b"6304Sonografie 01.04.2026 09:12 Uhr Loop 2", data)
+            self.assertEqual(len(read_clip(next(self.output.parent.glob("*.mp4")).read_bytes())), 5)
+            self.collected()
+            self.assertIsNone(self.store.head())
+            self.assertFalse(self.store.active())
 
     def test_rejection_reports_operation_and_reason_without_dicom_values(self):
         item = self.put()
@@ -318,6 +492,7 @@ class ProcedureStep(Case):
         self.send(image(item))
         self.tick(10)
         self.verify_packet("00123", 1)
+        self.assertNotIn(b"Nachlieferung", self.output.read_bytes())
 
     def test_partial_update_missing_refs_and_restart(self):
         item = self.put()
@@ -334,9 +509,19 @@ class ProcedureStep(Case):
         self.tick(1)
         self.verify_packet("00123", 1)
         self.collected()
+        self.restart()
+        self.store.finish_on_startup()
         self.send(missing)
+        self.restart()
+        self.store.finish_on_startup()
         self.tick(120)
-        self.assertEqual(self.store.status()["review"], 1)
+        self.verify_packet("00123", 1)
+        self.assertIn(b"Nachlieferung", self.output.read_bytes())
+        self.collected()
+        self.restart()
+        self.store.finish_on_startup()
+        self.assertIn("Duplikat", self.send(missing))
+        self.assertEqual(self.store.status()["review"], 0)
         self.assertIsNone(self.store.head())
 
     def test_discontinued_bundles_once(self):
@@ -400,7 +585,8 @@ class ProcedureStep(Case):
                           cfg.mpps_reference_timeout), ("MPPS_TEST", 11555, 100, 5, 60))
         # Legacy reference_timeout is accepted, but no longer constrains the grace period.
         self.assertEqual(replace(cfg, mpps_grace=180).mpps_grace, 180)
-        for args in ({"mpps_timeout": 0}, {"mpps_grace": 0},
+        self.assertEqual(Config().mpps_grace, 0)
+        for args in ({"mpps_timeout": 0}, {"mpps_grace": -1},
                      {"mpps_port": cfg.store_port}, {"mpps_port": cfg.worklist_port},
                      {"mpps_port": 0}, {"mpps_aet": "x"*17}, {"mpps_grace": True}):
             with self.assertRaises(ValueError):

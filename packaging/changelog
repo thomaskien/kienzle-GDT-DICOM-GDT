@@ -1,3 +1,11 @@
+kienzle-gdt-dicom-gdt (1.2.3-1) unstable; urgency=medium
+
+  * Default MPPS grace_period to zero and wake the output loop upon completion.
+  * Queue each matching late C-STORE as a separate MPPS supplement.
+  * Retain the study time and continue numbering across packets and restarts.
+
+ -- Dr. Thomas Kienzle <tk@mampf.net>  Sat, 02 Jan 2027 01:23:00 +0100
+
 kienzle-gdt-dicom-gdt (1.2.2-1) unstable; urgency=medium
 
   * Use the GDT order as the sole start and match multiple MPPS identifiers.

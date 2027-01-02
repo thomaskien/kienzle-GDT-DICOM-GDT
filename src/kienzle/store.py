@@ -8,7 +8,7 @@ from collections import Counter
 from contextlib import closing, contextmanager
 from datetime import datetime
 from pathlib import Path
-from threading import Lock
+from threading import Event, Lock
 from zoneinfo import ZoneInfo
 
 from pydicom.uid import generate_uid
@@ -81,6 +81,7 @@ class Store:
         self.cfg, self.now = cfg, now
         self._conversions = Counter()
         self._lock = Lock()
+        self.output_ready = Event()
         self.base = Path(cfg.state_directory)
         self.base.mkdir(mode=0o700, exist_ok=True, parents=True)
         self.db = self.base / "state.sqlite3"
@@ -119,6 +120,8 @@ class Store:
             current = db.execute("SELECT * FROM orders WHERE closed IS NULL").fetchone()
             if current:
                 self._finish(db, current, now)
+                if current["mode"] == "mpps" and self.cfg.mpps_grace == 0:
+                    self._drain_mpps(db, now)
             row = dict(
                 patient,
                 token=token,
@@ -190,15 +193,27 @@ class Store:
         with self.session(True) as db:
             now = self.now()
             self._expire(db, now)
-            return mpps.update(db, uid, ds, peer, create, now, matches_order,
-                               self.cfg.mpps_end_statuses)
+            result = mpps.update(db, uid, ds, peer, create, now, matches_order,
+                                 self.cfg.mpps_end_statuses)
+        if (result == 0 and not create and self.cfg.mpps_grace == 0
+                and mpps.status_text(ds) in self.cfg.mpps_end_statuses):
+            # Persist the end signal first. If packaging fails the normal
+            # timer can retry, even though MPPS is always acknowledged.
+            self.expire()
+            self.output_ready.set()
+        return result
 
     def _expire(self, db, now):
+        order = db.execute("SELECT * FROM orders WHERE closed IS NULL").fetchone()
+        if order:
+            self._check_timeout(db, order, now)
+        self._drain_mpps(db, now)
+
+    def _drain_mpps(self, db, now):
         for waiting in mpps.ready(db, self.cfg, now, self._busy):
             self._queue(db, waiting, now)
-        order = db.execute("SELECT * FROM orders WHERE closed IS NULL").fetchone()
-        if not order:
-            return
+
+    def _check_timeout(self, db, order, now):
         if order["mode"] == "mpps":
             if self._busy(order["study"]):
                 return
@@ -224,7 +239,7 @@ class Store:
         else:
             self._queue(db, order, now)
 
-    def _queue(self, db, order, now):
+    def _queue(self, db, order, now, *, supplement_stamp=None):
         # Split very large studies before the five-digit GDT length can overflow.
         rows = db.execute(
             """SELECT id,stamp,mp4 IS NOT NULL AS cine FROM images WHERE study=? AND packet IS NULL
@@ -235,16 +250,18 @@ class Store:
         # visible number separate and scoped to the study. Collected rows
         # retain their packet references even after their BLOBs are released.
         previous = None
-        started = None
-        if rows and order["mode"] == "immediate" and self.cfg.immediate_text != "classic":
-            started = datetime.fromtimestamp(order["created"], ZoneInfo(self.cfg.practice_timezone))
+        started = supplement_stamp
+        compact = order["mode"] == "immediate" and self.cfg.immediate_text != "classic"
+        if rows and (compact or supplement_stamp is not None):
             previous = db.execute(
                 "SELECT COUNT(*) FROM images WHERE study=? AND packet IS NOT NULL",
                 (order["study"],),
             ).fetchone()[0]
+            if compact:
+                started = datetime.fromtimestamp(order["created"], ZoneInfo(self.cfg.practice_timezone))
         for start in range(0, len(rows), 500):
             group = rows[start : start + 500]
-            stamp = datetime.fromisoformat(group[0]["stamp"])
+            stamp = supplement_stamp or datetime.fromisoformat(group[0]["stamp"])
             packet = db.execute(
                 "INSERT INTO packets(state,created) VALUES ('ready',?)", (now,)
             ).lastrowid
@@ -261,7 +278,8 @@ class Store:
                 names.append(name)
             first = None if previous is None else previous + start + 1
             content = gdt.result(
-                self.cfg, order["patient_id"], stamp, names, first_number=first, started=started
+                self.cfg, order["patient_id"], stamp, names,
+                first_number=first, started=started, supplement=supplement_stamp is not None,
             )
             db.execute("UPDATE packets SET gdt=? WHERE id=?", (content, packet))
 
@@ -283,15 +301,22 @@ class Store:
                 publish(self.review / (fingerprint + ".dcm"), raw, reuse=True)
                 logging.warning("DICOM ohne eindeutige Zuordnung in pruefen abgelegt")
                 return "Prüfung erforderlich"
-            if order["mode"] == "mpps" and order["closed"] is not None:
+            supplement_stamp = None
+            after_mpps = order["mode"] == "mpps" and order["closed"] is not None
+            if after_mpps:
                 step = db.execute("SELECT drained FROM mpps WHERE study=?", (study,)).fetchone()
                 if step["drained"]:
-                    if order["last_image"] is not None:
-                        publish(self.review / (fingerprint + ".dcm"), raw, reuse=True)
-                        logging.warning("MPPS · Nachlieferung nach GDT-Abschluss in pruefen abgelegt")
-                        return "Prüfung erforderlich"
-                    # Nothing was sent for this study yet. Start a fresh grace period.
-                    db.execute("UPDATE mpps SET drained=0,ended=? WHERE study=?", (now, study))
+                    # The first packet's timestamp survives collection. A late
+                    # instance may lack StudyTime or arrive on a different day.
+                    original = db.execute(
+                        "SELECT stamp FROM images WHERE study=? AND packet IS NOT NULL ORDER BY id LIMIT 1",
+                        (study,),
+                    ).fetchone()
+                    if original:
+                        supplement_stamp = datetime.fromisoformat(original["stamp"])
+                    elif self.cfg.mpps_grace:
+                        # No first packet yet. Give the first batch its normal grace.
+                        db.execute("UPDATE mpps SET drained=0,ended=? WHERE study=?", (now, study))
             if self.cfg.archive:
                 publish(Path(self.cfg.archive_directory) / (fingerprint + ".dcm"), raw, reuse=True)
             db.execute(
@@ -310,10 +335,17 @@ class Store:
             )
             if order["closed"] is None or order["mode"] == "mpps":
                 db.execute("UPDATE orders SET last_image=? WHERE study=?", (now, study))
-            if order["mode"] == "immediate" or (
-                order["closed"] is not None and order["mode"] != "mpps"
-            ):
-                self._queue(db, order, now)
+            in_grace = after_mpps and self.cfg.mpps_grace > 0 and supplement_stamp is None
+            if order["mode"] == "immediate" or (order["closed"] is not None and not in_grace):
+                self._queue(db, order, now, supplement_stamp=supplement_stamp)
+        if after_mpps and not in_grace:
+            self.output_ready.set()
+        if supplement_stamp is not None:
+            return "MPPS · Nachlieferung als eigenes GDT-Paket eingereiht"
+        if in_grace:
+            return "MPPS · Aufnahme im Nachlauf gespeichert"
+        if after_mpps:
+            return "MPPS · Erste Aufnahme nach Abschluss als GDT-Paket eingereiht"
         if order["closed"] is not None:
             return "Nachlieferung gespeichert"
         return "Cine-Loop gespeichert" if loop else "Einzelbild gespeichert"

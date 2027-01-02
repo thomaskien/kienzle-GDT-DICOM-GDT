@@ -115,8 +115,13 @@ def main():
                 Output(store).resolve(int(num), "ready" if result == "retry" else result)
                 return 0
             stop = threading.Event()
+
+            def shutdown(*_):
+                stop.set()
+                store.output_ready.set()
+
             for sig in (signal.SIGTERM, signal.SIGINT):
-                signal.signal(sig, lambda *_: stop.set())
+                signal.signal(sig, shutdown)
             store.finish_on_startup()
             with Services(cfg, store):
                 logging.info(
@@ -131,8 +136,9 @@ def main():
                     cfg.store_port,
                 )
                 if cfg.transfer_mode == "mpps":
-                    logging.info("MPPS · %s:%d · Abschlusswerte · %s", cfg.mpps_aet, cfg.mpps_port,
-                                 ", ".join(cfg.mpps_end_statuses) or "keine")
+                    logging.info("MPPS · %s:%d · Abschlusswerte · %s · Nachlauf %d s",
+                                 cfg.mpps_aet, cfg.mpps_port,
+                                 ", ".join(cfg.mpps_end_statuses) or "keine", cfg.mpps_grace)
                 run(store, stop)
         return 0
     except ValueError as exc:

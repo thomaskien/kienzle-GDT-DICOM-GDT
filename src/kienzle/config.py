@@ -60,7 +60,7 @@ class Config:
     mpps_port: int = 11114
     mpps_end_statuses: tuple = ("COMPLETED", "DISCONTINUED")
     mpps_timeout: int = 1800
-    mpps_grace: int = 10
+    mpps_grace: int = 0
     mpps_reference_timeout: int = 120  # Read and round-trip legacy 1.2 TOML only.
     archive: bool = False
     archive_directory: str = "/var/lib/kienzle-gdt-dicom-gdt/archive"
@@ -137,10 +137,12 @@ class Config:
             raise ValueError("max_cine_mib (1–512) und cine_fps (1–240) prüfen")
         timeouts = (
             self.end_exam_timeout, self.immediate_timeout, self.pending_timeout,
-            self.mpps_timeout, self.mpps_grace,
+            self.mpps_timeout,
         )
         if min(timeouts) < 1:
             raise ValueError("Timeouts müssen positiv sein")
+        if self.mpps_grace < 0:
+            raise ValueError("mpps.grace_period muss 0 oder größer sein")
         IPv4Address(self.bind_ip)
         IPv4Network(self.allowed_network)
         ports = [self.store_port, self.worklist_port, self.mpps_port]

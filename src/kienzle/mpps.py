@@ -111,7 +111,9 @@ def ready(db, cfg, now, busy, *, flush=False):
     ).fetchall()
     for order in rows:
         study = order["study"]
-        if busy(study):
+        # With zero grace, a conversion still in progress becomes a separate
+        # delivery as soon as its C-STORE has completed.
+        if cfg.mpps_grace and busy(study):
             continue
         db.execute("UPDATE mpps SET drained=1 WHERE study=?", (study,))
         if order["last_image"] is not None:

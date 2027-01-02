@@ -1,4 +1,4 @@
-# kienzle-gdt-dicom-gdt 1.2.2
+# kienzle-gdt-dicom-gdt 1.2.3
 # Nach jeder Änderung mit --check-config prüfen und den Dienst neu starten.
 # Jeder Schlüssel darf pro Abschnitt genau einmal vorkommen. Zeiten in ganzen Sekunden.
 # Pfade aus Sicht des Linux-Dienstes immer absolut, ohne ".." und getrennt vom Archiv.
@@ -95,10 +95,11 @@ end_statuses = ["COMPLETED", "DISCONTINUED"]
 # Ab GDT-Eingang oder letzter neuer Aufnahme. MPPS verlängert die Frist nicht.
 # Ein Dienststart schließt offene Aufträge sofort ab, auch nach einem Update.
 timeout = 1800
-# Nachlauf ab Ende und erneut ab jeder neuen Aufnahme (> 0). Anschließend gehen
-# Bilder und Loops gebündelt ans PVS. DISCONTINUED als Abschluss erzeugt eine Warnung.
-# Spätere Aufnahmen nach fertigem Paket landen zur Prüfung unter pruefen/.
-grace_period = 10
+# Nachlauf in Sekunden. 0 übergibt die gespeicherten Aufnahmen direkt bei Abschluss.
+# Bei Werten > 0 startet der Nachlauf nach jeder neuen Aufnahme erneut.
+# Nach dem ersten Paket geht jede weitere eindeutig zugeordnete Aufnahme
+# sofort als eigene Nachlieferung in den Ausgang. Unklare Fälle bleiben in pruefen/.
+grace_period = 0
 # Nur für die Kompatibilität mit 1.2. Seit 1.2.1 ohne Wirkung. Maßgeblich sind
 # die per C-STORE empfangenen Aufnahmen. Bei langsamer Übertragung grace_period erhöhen.
 reference_timeout = 120
